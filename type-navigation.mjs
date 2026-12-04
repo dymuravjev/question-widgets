@@ -2,9 +2,13 @@ import {catalog, byId} from './question-catalog.mjs';
 
 const sectionIcons = ['eac9', 'e677', 'e9ab', 'eac9', 'e6c9', 'eaaf', 'e6cc'];
 
+function typeIcon(id) {
+  return id === 'number' ? 'eaaf' : sectionIcons[byId[id].section];
+}
+
 export function toolbarType(id) {
-  const {name, section} = byId[id];
-  const icon = id === 'number' ? 'eaaf' : sectionIcons[section];
+  const {name} = byId[id];
+  const icon = typeIcon(id);
   return `<button type="button" class="tb__btn toolbar-type" data-type-trigger="${id}" aria-label="Тип вопроса: ${name}" aria-haspopup="listbox" aria-expanded="false" title="${name}"><span class="tb__icon" aria-hidden="true">&#x${icon};</span><span class="tb__caption">${name}</span><span class="tb__arrow" aria-hidden="true"></span></button>`;
 }
 
@@ -29,13 +33,15 @@ export function restoreTypePanel(root) {
   list.addEventListener('scroll', () => { if (list.clientHeight) panelOffset = list.scrollTop; }, {passive: true});
 }
 
-export function installTypeNavigation(selectType) {
+export function installTypeNavigation(selectType, openCatalog) {
   const menu = document.createElement('div');
-  menu.className = 'question-type-menu';
-  menu.hidden = true;
-  menu.innerHTML = '<input aria-label="Найти тип вопроса" type="search" placeholder="Найти"><div class="question-type-results" id="question-type-results" role="listbox" aria-label="Тип вопроса"></div>';
-  document.body.append(menu);
-  const search = menu.querySelector('input'), results = menu.lastElementChild;
+  menu.className = 'toolbar-menu type-menu ui-menu';
+  menu.id = 'question-type-menu';
+  menu.setAttribute('role', 'listbox');
+  menu.setAttribute('aria-label', 'Тип вопроса');
+  const results = document.createElement('div');
+  results.className = 'ui-menu__list';
+  menu.append(results);
   let trigger = null;
   const visibleFrame = () => document.querySelector('.demo-frame:not([hidden])');
 
@@ -43,7 +49,7 @@ export function installTypeNavigation(selectType) {
     if (!trigger) return;
     trigger.setAttribute('aria-expanded', 'false');
     trigger.removeAttribute('aria-controls');
-    menu.hidden = true;
+    menu.remove();
     if (restoreFocus && trigger.isConnected) trigger.focus({preventScroll:true});
     trigger = null;
   }
@@ -53,29 +59,29 @@ export function installTypeNavigation(selectType) {
     const box = trigger.getBoundingClientRect();
     const below = innerHeight - box.bottom - 12, above = box.top - 12;
     const up = below < 160 && above > below;
-    menu.style.maxHeight = Math.min(440, Math.max(100, up ? above : below))+'px';
-    menu.style.top = up ? 'auto' : box.bottom+4+'px';
-    menu.style.bottom = up ? innerHeight-box.top+4+'px' : 'auto';
-    menu.style.left = Math.max(8, Math.min(box.left, innerWidth-menu.offsetWidth-8))+'px';
-  }
-  function filter() {
-    const term = search.value.trim().toLocaleLowerCase('ru');
-    const matches = catalog.filter(t => t.name.toLocaleLowerCase('ru').includes(term));
-    results.innerHTML = matches.map(t => `<button type="button" role="option" aria-selected="${t.id === trigger.dataset.typeTrigger}" data-menu-type="${t.id}">${t.name}</button>`).join('') || '<span class="question-type-empty">Ничего не найдено</span>';
-    results.scrollTop = 0;
+    menu.style.position = 'fixed';
+    menu.style.top = up ? 'auto' : box.bottom + 'px';
+    menu.style.bottom = up ? innerHeight - box.top + 'px' : 'auto';
+    menu.style.left = Math.max(8, Math.min(box.left, innerWidth - menu.offsetWidth - 8)) + 'px';
+    const style = getComputedStyle(menu);
+    const padding = parseFloat(style.paddingTop) + parseFloat(style.paddingBottom);
+    results.style.maxHeight = Math.max(0, (up ? above : below) - padding) + 'px';
   }
   function open(button, keyboard = false) {
     close();
     trigger = button;
-    trigger.setAttribute('aria-expanded','true');
-    trigger.setAttribute('aria-controls',results.id);
-    search.value = '';
-    menu.hidden = false;
-    filter();
+    trigger.setAttribute('aria-expanded', 'true');
+    trigger.setAttribute('aria-controls', menu.id);
+    results.innerHTML = catalog.map(({id, name}) => {
+      const selected = id === button.dataset.typeTrigger;
+      return `<button type="button" class="ui-menu__item type-menu-item${selected ? ' selected' : ''}" role="option" aria-selected="${selected}" data-menu-type="${id}"><span class="kit-icon" style="--kit-icon-size:16px" aria-hidden="true">&#x${typeIcon(id)};</span><span>${name}</span></button>`;
+    }).join('') + '<button type="button" class="ui-menu__item" data-open-bank>Все типы вопросов</button>';
+    document.body.append(menu);
     position();
     const selected = results.querySelector('[aria-selected="true"]');
-    if (selected) results.scrollTop = Math.max(0, selected.offsetTop - results.offsetTop - results.clientHeight / 2);
-    (keyboard ? selected || search : search).focus({preventScroll:true});
+    const delta = selected.getBoundingClientRect().bottom - results.getBoundingClientRect().bottom;
+    results.scrollTop = Math.max(0, delta);
+    (keyboard ? selected : button).focus({preventScroll:true});
   }
   function choose(id, fromPanel) {
     const current = visibleFrame().querySelector('[data-panel-type][aria-checked="true"]');
@@ -84,8 +90,14 @@ export function installTypeNavigation(selectType) {
     const target = visibleFrame().querySelector(fromPanel ? '[data-panel-type][aria-checked="true"]' : '[data-type-trigger]');
     target?.focus({preventScroll:true});
   }
-  search.addEventListener('input', filter);
   document.addEventListener('click', event => {
+    if (menu.contains(event.target) && event.target.closest('[data-open-bank]')) {
+      event.preventDefault();
+      event.stopPropagation();
+      close(true);
+      openCatalog();
+      return;
+    }
     const button = event.target.closest('[data-type-trigger],[data-menu-type],[data-panel-type]');
     if (!button) { if (!menu.contains(event.target)) close(); return; }
     event.preventDefault();
@@ -97,11 +109,6 @@ export function installTypeNavigation(selectType) {
   document.addEventListener('keydown', event => {
     const key = event.key, panel = event.target.closest('[data-panel-type]'), opener = event.target.closest('[data-type-trigger]');
     if (trigger && key === 'Escape') {event.preventDefault(); event.stopPropagation(); close(true); return;}
-    if (trigger && event.target === search && key === 'Enter') {
-      const first = results.querySelector('[data-menu-type]');
-      if (first) {event.preventDefault(); choose(first.dataset.menuType, false);}
-      return;
-    }
     if (!['ArrowDown','ArrowUp','Home','End'].includes(key) || !(panel || opener || menu.contains(event.target))) return;
     event.preventDefault();
     event.stopPropagation();
