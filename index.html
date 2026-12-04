@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Демо виджетов вопросов Saby LMS и настроек PropertyGrid">
+  <title>Виджеты вопросов · Saby LMS</title>
+  <link rel="stylesheet" href="./ui-kit/tokens.css">
+  <link rel="stylesheet" href="./ui-kit/components/button/button.css">
+  <link rel="stylesheet" href="./ui-kit/components/checkbox/checkbox.css">
+  <link rel="stylesheet" href="./ui-kit/components/chips/chips.css">
+  <link rel="stylesheet" href="./ui-kit/components/close-button/close-button.css">
+  <link rel="stylesheet" href="./ui-kit/components/combobox/combobox.css">
+  <link rel="stylesheet" href="./ui-kit/components/menu/menu.css">
+  <link rel="stylesheet" href="./ui-kit/components/input/input.css">
+  <link rel="stylesheet" href="./ui-kit/components/toolbar/toolbar.css">
+  <link rel="stylesheet" href="./ui-kit/components/widget/widget.css">
+  <link rel="stylesheet" href="./ui-kit/components/property-editor/property-editor.css">
+  <link rel="stylesheet" href="./ui-kit/components/demo-frame/demo-frame.css">
+  <link rel="stylesheet" href="./styles.css">
+  <link rel="stylesheet" href="./question-bank.css">
+</head>
+<body>
+  <div class="df demo-frame">
+  <header class="df-head">
+    <div class="df-head__link"><h1 class="df-head__title">Виджеты вопросов</h1></div>
+    <div class="df-head__sub df-head__sub--plain">Saby LMS · Концепт</div>
+  </header>
+  <main class="layout">
+    <section class="demo" aria-label="Демонстрация виджета и настроек">
+      <div class="demo-left">
+        <div id="widget-preview"></div>
+        <div id="demo-actions"></div>
+      </div>
+      <div class="demo-right" id="settings"></div>
+    </section>
+    <aside class="system df-panel" id="system" aria-label="Системная область"></aside>
+  </main>
+  </div>
+  <div id="learner-hint" class="hint-popup" role="tooltip" hidden></div>
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+  <div id="formula-dialog"></div>
+  <div id="material-viewer"></div>
+  <div id="attachment-dialog"></div>
+  <div id="unit-dialog"></div>
+  <input type="file" id="answer-file-picker" multiple hidden aria-label="Выбрать файлы к ответу">
+  <input type="file" id="attachment-picker" multiple hidden aria-label="Выбрать вложения">
+  <script type="module" src="./app.js"></script>
+</body>
+</html>
