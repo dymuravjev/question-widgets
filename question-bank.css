@@ -90,3 +90,35 @@
 .system .question-type-list .df-radio{width:100%;margin:0;text-align:left}
 .system .question-type-list .df-radio__text{white-space:normal;overflow-wrap:anywhere;line-height:18px}
 .type-menu .ui-menu__list{overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin}
+
+/* Author's answer key in the single- and multiple-choice property grid. */
+.bank .choice-list-head,.bank .choice-name,.bank .choice-fields{display:flex;align-items:center;gap:8px;min-width:0}
+.bank .choice-list-head .choice-add{height:24px;width:36px;border-radius:12px;background:var(--window);color:var(--text-text-color)}
+.bank .choice-list-head .order-trigger{width:24px;height:24px;padding:0;color:var(--label)}
+.bank .choice-list-head .order-trigger[aria-expanded=true]{background:var(--background-hover_background-color)}
+.bank .choice-settings{gap:4px}
+.bank .choice-list{display:grid;min-width:0}
+.bank .choice-option,.bank .choice-option.is-editing{
+ display:grid;grid-template-columns:16px minmax(0,1fr) 24px;align-items:center;gap:0 2px;
+ min-width:0;min-height:30px;padding:0 6px;margin:0 -6px;border-radius:4px
+}
+.bank .choice-option:hover,.bank .choice-option:focus-within,.bank .choice-option.is-editing{background:var(--window)}
+.bank .choice-label{min-width:0;padding:3px 0;line-height:20px;text-align:left;overflow-wrap:anywhere}
+.bank .choice-key,.bank .choice-key>.checkbox{display:grid;place-items:center;position:relative;width:16px;height:24px;min-height:0;cursor:pointer}
+.bank .choice-key input{position:absolute;inset:0;z-index:1;opacity:0;width:100%;height:100%;margin:0;pointer-events:auto;cursor:pointer}
+.bank .choice-key .df-radio__box{width:16px;height:24px}
+.bank .choice-key .checkbox__box{align-self:center;margin:0}
+.bank .choice-key:focus-within{outline:1px solid var(--text-link_text-color);border-radius:3px}
+.bank .choice-delete{opacity:0}
+.bank .choice-option:hover>.choice-delete,.bank .choice-option:focus-within>.choice-delete{opacity:1}
+.bank .choice-option.is-editing{padding-top:4px;padding-bottom:4px;row-gap:4px}
+.bank .choice-name,.bank .choice-fields{grid-column:2/-1}
+.bank .choice-name>.input,.bank .choice-fields>.input{flex:1;min-width:0}
+.bank .choice-fields .criterion-commands{margin:0;flex:none;gap:8px}
+.bank .choice-option .choice-details{grid-column:2/-1;min-width:0}
+.bank .choice-option .choice-details[hidden]{display:none}
+.bank .choice-option .choice-details .bk-move{justify-content:flex-end}
+.bank .choice-option .choice-var-icon{font:16px/20px cbuc-icons;color:var(--label)}
+.bank .choice-view .pe__rows{grid-template-columns:max-content minmax(0,1fr)}
+.bank .choice-list-head .order-trigger .btn__icon{font-size:20px}
+@media (hover:none){.bank .choice-delete{opacity:1}}

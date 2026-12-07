@@ -1,4 +1,4 @@
-import {shuffled} from './question-model.mjs';
+import {orderedChoices} from './question-model.mjs';
 import { freshRow, h } from './question-author.mjs';
 
 let instance = 0;
@@ -41,10 +41,23 @@ export function mountInlineAuthor(root, { read, onEdit = () => {}, onPick }) {
     const state = active();
     if (!hasChoices(state)) return null;
     const d = state.draft.d;
-    const items = d.shuffle ? shuffled(d.items, state.seed) : d.items;
+    const items = orderedChoices(d, state.seed);
     const rows = items.map(item => choiceRow(state, item)).join('');
     const next = pill(pending.get(state.draft) || '', 'data-ia-new', 'Добавить вариант', 'Добавить вариант');
     return `<div class="ia-choices${d.presentation === 'карточки' ? ' ia-cards' : ''}" role="group"  aria-label="Варианты ответа">${rows}<div class="ia-row ia-new">${next}</div></div>`;
+  }
+
+  function arrangeChoices(state) {
+    const list=root.querySelector?.('.ia-choices');
+    if (!list) return;
+    const rows=new Map([...list.querySelectorAll('[data-ia-item]')].map(input=>[input.dataset.iaItem,input.closest('.ia-row')]));
+    let next=list.firstElementChild;
+    for (const item of orderedChoices(state.draft.d,state.seed)) {
+      const row=rows.get(String(item.id));
+      if (!row) continue;
+      if (row!==next) list.insertBefore(row,next);
+      next=row.nextElementSibling;
+    }
   }
 
   function sizeField(el) {
@@ -82,6 +95,7 @@ export function mountInlineAuthor(root, { read, onEdit = () => {}, onPick }) {
     item.label = label;
     state.draft.d.items.push(item);
     el.closest('.ia-row').insertAdjacentHTML('beforebegin', choiceRow(state, item));
+    arrangeChoices(state);
     notify(state, { kind: 'add', id: item.id, value: label }, el);
   }
 
@@ -137,7 +151,9 @@ export function mountInlineAuthor(root, { read, onEdit = () => {}, onPick }) {
 
   listen('focusout', event => {
     const el = event.target, state = active();
-    if (el.hasAttribute?.('data-ia-new') && hasChoices(state)) add(el, state);
+    if (!hasChoices(state)) return;
+    if (el.hasAttribute?.('data-ia-new')) add(el, state);
+    else if (el.hasAttribute?.('data-ia-item') && state.draft.d.sort) arrangeChoices(state);
   });
 
   listen('change', event => {

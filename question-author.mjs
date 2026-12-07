@@ -1,5 +1,5 @@
 import {byId,manualOnly,optNames,keyList} from './question-catalog.mjs';
-import {words} from './question-model.mjs';
+import {words,orderedChoices,choiceOrder} from './question-model.mjs';
 import {DIFFICULTIES} from './logic.mjs';
 import {
   esc as h, cloud, row as propertyRow, rows as propertyRows, heading, pgInput, pgChoice,
@@ -35,7 +35,7 @@ function field(u, label, path, value, type='text', options = []) {
 }
 
 const key=['Эталон','key'],name=['Название','label'], rows=['Строки','rows'],columns=['Столбцы','cols'];
-const choice=[name,['Правильный вариант','key','check']];
+const choice=[name,['Переменная варианта','variable']];
 export const tables={
  single:[['Варианты','items',[...choice,['Баллы за выбор','chosen','number']]]],multi:[['Варианты','items',[...choice,['Если выбран, баллов','chosen','number'],['Иначе, баллов','otherwise','number'],['При ошибке','violation','select',['без нарушения','нарушение','критическое']]]]],
  calculated:[['Переменные','vars',[name,['От','min','number'],['До','max','number'],['Шаг','step','number']]]],
@@ -62,7 +62,6 @@ const props={
  calculated:[['Формула','expression'],['Допуск ±','tolerance','number'],['ед. изм.','unit']],
  scale:[['Начало','min','number'],['Конец','max','number'],['Левая подпись','low'],['Правая подпись','high'],['Верно от','from','number'],['Верно до','to','number']],
  matrix:[['Несколько значений в строке','multiple','check']],
- single:[['Вид','presentation','select',['список','карточки','выпадающий список']],['Перемешивать варианты','shuffle','check']],
  match:[['Лишние ответы через |','extra'],['Повторять правые ответы','reuse','check']],
  gaps:[['Текст с пропусками','passage','area']],highlight:[['Текст','passage','area'],['Штраф за лишнее слово','penalty','number']],
  steps:[['Разрешить возврат к шагам','back','check']],formula:[['Переменные','variables'],['Область определения','domain'],['Эталон','reference']],
@@ -72,15 +71,14 @@ const props={
  sketch:[['Эталон','reference','area']],canvas:[['Ширина','width','number'],['Высота','height','number'],['Сетка','grid','check'],['Эталон','reference','area']],
  branch:[['Первый узел','start','start']]
 };
-props.multi=[...props.single,['Минимум ответов','min','number'],['Максимум ответов','max','number']];
-props.single=[...props.single,['Учитывать баллы варианта','weighted','check']];props.video=props.audio;props.worddrop=[...props.gaps,['Лишние карточки через |','extra']];
+props.video=props.audio;props.worddrop=[...props.gaps,['Лишние карточки через |','extra']];
 const zn=[name,['Центр X, %','x','number'],['Центр Y, %','y','number'],['Радиус, %','r','number']];
 for(const k of ['point','markers','objects'])tables[k][0][2]=zn;
 export function getPath(o,path){return path.split('.').reduce((out,k)=>out?.[k],o)}
 export function putPath(o,path,value){const parts=path.split('.'),key=parts.pop();let n=o;for(const k of parts)n=n[k];n[key]=value}
 export const freshRow=(id,key,c)=>{
  let row={id:'u'+crypto.randomUUID().slice(0,8),label:''};
- const defaults={items:{key:false,chosen:0,otherwise:0,violation:'без нарушения'},rows:id==='table'?{key:c.d.cols.map(()=> '—').join(' | '),editable:'1'}:{key:c.d.cols?.[0]?.id||''},vars:{min:1,max:10,step:1},pairs:{key:''},gaps:{key:'',kind:'текст',choices:''},zones:{x:50,y:50,r:12},nodes:id==='branch'?{options:[{label:'',next:'',points:1},{label:'',next:'',points:0}]}:{parent:'',target:'',editLabel:true,editTarget:false},steps:{kind:'текст',key:'',choices:'',weight:1},tests:{input:'[]',key:'[]',weight:1,hidden:false}};
+ const defaults={items:{...(id==='single'||id==='multi'?{variable:''}:{}),key:false,chosen:0,otherwise:0,violation:'без нарушения'},rows:id==='table'?{key:c.d.cols.map(()=> '—').join(' | '),editable:'1'}:{key:c.d.cols?.[0]?.id||''},vars:{min:1,max:10,step:1},pairs:{key:''},gaps:{key:'',kind:'текст',choices:''},zones:{x:50,y:50,r:12},nodes:id==='branch'?{options:[{label:'',next:'',points:1},{label:'',next:'',points:0}]}:{parent:'',target:'',editLabel:true,editTarget:false},steps:{kind:'текст',key:'',choices:'',weight:1},tests:{input:'[]',key:'[]',weight:1,hidden:false}};
  return {...row,...defaults[key]};
 };
 function annotated(c,u,base,[label,key,type,options]) {
@@ -106,6 +104,51 @@ export function optionSummary(row,path,sub='') {
  const label=row.label||'Новый пункт';
  return act('row-open',label,'<span>'+h(label)+'</span><small>'+h(sub)+'</small>','bk-summary','data-loc="'+h(path)+'"');
 }
+const orderModes=[['manual','В заданном порядке'],['asc','По алфавиту А–Я'],['desc','По алфавиту Я–А'],['shuffle','Перемешивать варианты']];
+const viewModes=['список','карточки','выпадающий список'];
+
+function correctMarker(id,item){
+ const single=id==='single',type=single?'radio':'checkbox',label='Правильный ответ: '+(item.label||'Новый вариант');
+ const attrs='data-option-key="'+h(item.id)+'"';
+ if(!single)return '<span class="choice-key">'+checkbox(label,attrs,item.key)+'</span>';
+ return `<label class="choice-key df-radio ${item.key?'is-on':''}"><input type="${type}" name="author-correct-option" ${attrs} aria-label="${h(label)}" ${item.key?'checked':''}><span class="df-radio__box" aria-hidden="true"></span></label>`;
+}
+
+function choiceDetails(id,c,u,path,item,i){
+ const d=c.d;
+ const extra=id==='single'
+  ?field(u,'Учитывать баллы варианта','d.weighted',d.weighted,'check')+(d.weighted?field(u,'Баллы за выбор',path+'.chosen',item.chosen,'number'):'')
+  :tables.multi[0][2].slice(2).map(s=>annotated(c,u,path,s)).join('');
+ const moves=choiceOrder(d)==='manual'?'<div class="bk-move">'+act('row-up','Переместить выше','↑','',i===0?'disabled':'')+act('row-down','Переместить ниже','↓','',i===d.items.length-1?'disabled':'')+'</div>':'';
+ return `<div class="choice-details" ${u.itemDetails?'':'hidden'}>${propertyRows(extra)}${moves}</div>`;
+}
+
+export function choiceOption(id,c,u,item,i){
+ const path='d.items.'+i,open=u.edit===path, label=item.label||'Новый вариант';
+ const key=correctMarker(id,item);
+ if(!open){
+  const title=act('row-open',label,h(label),'choice-label','data-loc="'+path+'"');
+  const remove=act('drop-choice','Удалить вариант '+label,kitGlyph('e65c','btn__icon'),'choice-delete btn btn--ghost btn--style-danger btn--icon btn--size-m','data-id="'+h(item.id)+'"');
+  return `<div class="choice-option" data-choice-item="${h(item.id)}">${key}${title}${remove}</div>`;
+ }
+ const name=input(path+'.label',item.label,'Название',{placeholder:'Название варианта'});
+ const variable=input(path+'.variable',item.variable??'','Переменная варианта',{placeholder:'Переменная',suffixHtml:kitGlyph('e971','choice-var-icon')});
+ const more=act('option-details','Параметры варианта',kitGlyph('eab4','btn__icon'),'btn btn--ghost btn--style-label btn--icon btn--size-m','aria-expanded="'+Boolean(u.itemDetails)+'"');
+ return `<div class="choice-option is-editing bk-editor" data-choice-item="${h(item.id)}">${key}<div class="choice-name">${name}${more}</div><div class="choice-fields">${variable}${editControls()}</div>${choiceDetails(id,c,u,path,item,i)}</div>`;
+}
+
+function choiceSettings(id,c,u){
+ const d=c.d,add=act('row-add','Добавить вариант',kitGlyph('e95d','btn__icon'),'btn btn--ghost btn--icon btn--size-m choice-add','data-key="items"');
+ const order=select(u,'choiceOrder',choiceOrder(d),'Порядок вариантов',orderModes,{triggerIcon:'e909'});
+ const header='<div class="choice-list-head">'+heading('Варианты')+add+order+'</div>';
+ const indices=new Map(d.items.map((item,i)=>[item,i]));
+ const items=orderedChoices(d).map(item=>choiceOption(id,c,u,item,indices.get(item))).join('');
+ const group='<div class="choice-list" role="'+(id==='single'?'radiogroup':'group')+'" aria-label="Правильные варианты">'+items+'</div>';
+ const view=field(u,'Вид','d.presentation',d.presentation,'select',viewModes);
+ const limits=id==='multi'?propertyRows(field(u,'Минимум ответов','d.min',d.min,'number')+field(u,'Максимум ответов','d.max',d.max,'number')):'';
+ return cloud(header+group,'choice-settings')+cloud(propertyRows(view)+(limits||''),'choice-view');
+}
+
 function group(id,c,u,[title,key,schema]){
  const arr=c.d[key],parts=arr.map((row,i)=>{
  const path='d.'+key+'.'+i,open=u.edit===path;let sub=key==='gaps'?' {'+row.id+'}':key==='vars'?' · '+row.min+'…'+row.max:key==='tests'?' · '+row.weight+' б.':key==='items'&&'key' in row&&row.key?' ✓':'';
@@ -193,6 +236,7 @@ function lengthRow(c,u,key) {
 }
 
 function typeSettings(id,c,u) {
+  if(id==='single'||id==='multi')return choiceSettings(id,c,u);
   let fields='', extras='';
   if(id==='essay') fields=lengthRow(c,u,'min')+lengthRow(c,u,'max');
   for(const s of props[id]||[]) fields+=annotated(c,u,'d',s);

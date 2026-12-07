@@ -41,7 +41,8 @@ export function pgChoice(key, options, aria, config={}){
   return `<button type="button" class="combobox__item option ${selectedItem?'is-selected selected':''}" role="option" aria-selected="${selectedItem}" data-set="${esc(key)}" data-value="${esc(value)}" ${accessibleScore}><span class="combobox-option-text">${esc(name)}</span>${points?'<span class="difficulty-menu-points">'+esc(score??'')+'</span>':''}</button>`;
  }).join('');
  const menu=open?`<div class="combobox__menu choice-menu mode-menu ${points?'difficulty-menu':''}" id="${menuId}" role="listbox" aria-label="${esc(aria)}">${items}</div>`:'';
- return `<div class="pg-select-wrap mode-select outcome-select"><button type="button" class="btn btn--link btn--style-link btn--size-m mode-link" data-choice="${esc(key)}" aria-haspopup="listbox" aria-expanded="${open}" aria-label="${esc(aria)}: ${esc(label)}" ${open?'aria-controls="'+menuId+'"':''}><span class="btn__caption">${esc(label)}</span></button>${menu}</div>`;
+ const caption=config.triggerIcon?glyph(config.triggerIcon,'btn__icon'):`<span class="btn__caption">${esc(label)}</span>`;
+ return `<div class="pg-select-wrap mode-select outcome-select"><button type="button" class="btn btn--link btn--style-link btn--size-m mode-link${config.triggerIcon?' btn--icon order-trigger':''}" ${config.triggerIcon?`title="${esc(aria)}"`: ''} data-choice="${esc(key)}" aria-haspopup="listbox" aria-expanded="${open}" aria-label="${esc(aria)}: ${esc(label)}" ${open?'aria-controls="'+menuId+'"':''}>${caption}</button>${menu}</div>`;
 }
 
 export function panelHeader(title,{reset,save,cancel,dirty=true}){

@@ -19,6 +19,40 @@ export function arithmetic(expression,vars={}){
 }
 export function generate(d,seed=1){let s=Math.imul(seed+1009,2654435761)>>>0;return Object.fromEntries(d.vars.map(v=>{s=(Math.imul(s,1664525)+1013904223)>>>0;const n=Math.floor((v.max-v.min)/Number(v.step)+1e-8)+1;return [v.label,Number((Number(v.min)+Math.floor(s/4294967296*n)*Number(v.step)).toFixed(8))]}))}
 export function shuffled(list,seed){let n=seed+99;const out=[...list];for(let i=out.length-1;i>0;i--){n=(Math.imul(n,1664525)+1013904223)>>>0;const j=n%(i+1);[out[i],out[j]]=[out[j],out[i]]}return out}
+const alphabet = new Intl.Collator('ru', {numeric:true, sensitivity:'base'});
+export const choiceOrder = d => d.shuffle ? 'shuffle' : d.sort || 'manual';
+
+// The authored sequence is also the fallback for older questions and equal labels.
+export function orderedChoices(d, seed) {
+ const order=choiceOrder(d);
+ if(order==='shuffle' && seed!=null)return shuffled(d.items,seed);
+ if(order==='asc'||order==='desc'){
+  const direction=order==='asc'?1:-1;
+  return [...d.items].sort((a,b)=>direction*alphabet.compare(a.label,b.label));
+ }
+ return d.items;
+}
+
+export function markChoiceCorrect(type,d,id,checked) {
+ const item=d.items.find(option=>option.id===id);
+ if(!item||item.key===checked)return;
+ if(type==='single'){
+  if(!checked)return;
+  // In weighted questions the radio denotes the full-credit answer.
+  if(d.weighted){
+   const best=d.items.reduce((top,row)=>Number(row.chosen)>Number(top.chosen)?row:top);
+   if(Number(best.chosen)>Number(item.chosen))[best.chosen,item.chosen]=[item.chosen,best.chosen];
+   if(!(item.chosen>0))item.chosen=1;
+  }
+  for(const row of d.items)row.key=row===item;
+ }else{
+  // Keep the standard score consistent with the key. Authored scores stay editable.
+  const defaultScore=item.otherwise===0&&(item.chosen===(item.key?1:-1)||item.chosen===0);
+  item.key=checked;
+  if(defaultScore)item.chosen=checked?1:-1;
+ }
+}
+
 export function blank(id,c,seed=1){
  const d=c.d, refOrder=id==='puzzle'?Array.from({length:bounded(Math.trunc(Number(d.size)||2),2,6)**2},(_,i)=>String(i)):id==='order'?d.items.map(v=>v.id):[];
  let order=shuffled(refOrder,seed);if(order.length>1&&equal(order,refOrder))order.push(order.shift());
@@ -86,7 +120,7 @@ export function problem(id,c){
 export function demoAnswer(id,c,seed=1){
  const a=blank(id,c,seed),d=c.d;a.touched=true;
  switch(id){
- case 'single':a.sels=[(d.weighted?[...d.items].sort((a,b)=>b.chosen-a.chosen)[0]:d.items.find(i=>i.key)).id];break;
+ case 'single':a.sels=[(d.weighted?[...d.items].sort((a,b)=>b.chosen-a.chosen||Number(b.key)-Number(a.key))[0]:d.items.find(i=>i.key)).id];break;
  case 'multi':a.sels=d.items.filter(i=>i.key).map(i=>i.id);break;
  case 'boolean':a.value=d.truth;break;case 'scale':a.value=String(d.from);break;
  case 'calculated':a.value=String(arithmetic(d.expression,generate(d,seed)));break;

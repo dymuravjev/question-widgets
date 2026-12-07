@@ -1,7 +1,7 @@
 import {essayCounter} from './text-length.mjs';
 import {h,act,upload} from './question-author.mjs';
 import {splitList,keyList} from './question-catalog.mjs';
-import {generate,shuffled,words,cells} from './question-model.mjs';
+import {generate,shuffled,orderedChoices,words,cells} from './question-model.mjs';
 export const sel=(label,path,value,opts)=>'<select aria-label="'+h(label)+'" data-ans="'+h(path)+'"><option value="">Выберите</option>'+opts.map(o=>{const [v,s]=Array.isArray(o)?o:[o,o];return '<option value="'+h(v)+'" '+(String(value)===String(v)?'selected':'')+'>'+h(s)+'</option>'}).join('')+'</select>';
 const input=(label,path,value,placeholder='Ответ',type='text')=>'<input type="'+type+'" data-ans="'+h(path)+'" value="'+h(value)+'" placeholder="'+h(placeholder)+'" aria-label="'+h(label)+'">';
 const area=(label,path,value,placeholder,extra='')=>'<textarea rows="4" '+extra+' data-ans="'+h(path)+'" placeholder="'+h(placeholder)+'" aria-label="'+h(label)+'">'+h(value)+'</textarea>';
@@ -43,7 +43,7 @@ export function learner(id,c,a,u){
   body+='<div class="bk-tools">'+picker+record+'</div>'+txt((formats||'Любой формат')+' · до '+d.mb+' МБ'+(d.seconds?' · до '+d.seconds+' с':''));
  }
  }else if(id==='single'||id==='multi'){
- const items=d.shuffle?shuffled(d.items,a.seed):d.items;
+ const items=orderedChoices(d,a.seed);
  if(d.presentation==='выпадающий список')body='<select aria-label="Варианты ответа" data-choice-list '+(id==='multi'?'multiple size="'+Math.min(5,items.length)+'"':'')+'>'+(id==='single'?'<option value="">Выберите</option>':'')+items.map(o=>'<option value="'+h(o.id)+'" '+(a.sels.includes(o.id)?'selected':'')+'>'+h(o.label)+'</option>').join('')+'</select>';
  else body=multiChoice(id,items,a,d.presentation);
  }else if(id==='boolean'||id==='scale'){const values=id==='boolean'?['верно','неверно']:Array.from({length:Math.max(0,Math.min(21,d.max-d.min+1))},(_,i)=>String(Number(d.min)+i));body='<div class="bk-tools">'+values.map(v=>act('value',v,h(v),'bk-token '+(a.value===v?'chosen':''),'data-value="'+h(v)+'" aria-pressed="'+(a.value===v)+'"')).join('')+'</div>'+(id==='scale'?'<div class="bk-pair bk-muted">'+h(d.low)+'<span>'+h(d.high)+'</span></div>':'');

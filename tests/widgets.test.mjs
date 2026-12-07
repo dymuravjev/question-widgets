@@ -82,3 +82,50 @@ test('Ввод автора изменяет черновик. Выбор уче
  assert.deepEqual(answers,[draft.d.items[1].id]);assert.equal(changes.length,4);
  state.enabled=false;assert.equal(inline.choices(),null);assert.equal(inline.field('title'),null);
 });
+
+test('Порядок показа сохраняет запись варианта, переменную, ключ и авторскую последовательность',async()=>{
+ const {orderedChoices,choiceOrder}=await import('../question-model.mjs');
+ const items=['Яблоки','Апельсины','Груши'].map((label,i)=>({id:'i'+i,label,key:i===0,variable:'position_'+(i+1)}));
+ const d={items};
+ assert.equal(choiceOrder(d),'manual');
+ for(const [sort,names] of [['asc',['Апельсины','Груши','Яблоки']],['desc',['Яблоки','Груши','Апельсины']]]){
+  d.sort=sort;
+  const rows=orderedChoices(d);assert.deepEqual(rows.map(i=>i.label),names);
+  assert.strictEqual(rows.find(i=>i.variable==='position_1'),items[0]);
+ }
+ assert.deepEqual(items.map(i=>i.label),['Яблоки','Апельсины','Груши']);
+ const shuffled={...d,shuffle:true};
+ assert.equal(choiceOrder(shuffled),'shuffle');assert.strictEqual(orderedChoices(shuffled),items);
+ assert.deepEqual(orderedChoices(shuffled,3),orderedChoices(shuffled,3));
+ assert.deepEqual(new Set(orderedChoices(shuffled,4)),new Set(items));
+});
+
+test('Прямой выбор в настройках изменяет эталон, а ответ ученика хранится отдельно',async()=>{
+ const {markChoiceCorrect}=await import('../question-model.mjs');
+ for(const level of ['typical','maximum']){
+  const c=makeConfig('single',level),a=demoAnswer('single',c);
+  const old=a.sels[0],item=c.d.items.find(i=>i.id!==old);
+  markChoiceCorrect('single',c.d,item.id,true);
+  assert.equal(c.d.items.filter(i=>i.key).length,1);assert.equal(item.key,true);
+  assert.deepEqual(a.sels,[old]);assert.equal(grade('single',c,a).ratio,0);
+  a.sels=[item.id];assert.equal(grade('single',c,a).ratio,1);
+ }
+ const c=makeConfig('multi'),items=c.d.items;
+ markChoiceCorrect('multi',c.d,items[0].id,false);markChoiceCorrect('multi',c.d,items[1].id,true);
+ const answer=demoAnswer('multi',c);
+ assert.deepEqual(answer.sels,[items[1].id,items[2].id]);assert.equal(grade('multi',c,answer).ratio,1);
+});
+
+test('Оба типа показывают команды в списке, переменную в редакторе и вид отдельным блоком ниже',()=>{
+ for(const id of ['single','multi']){
+  const c=makeConfig(id);c.d.items[1].variable='position_2';
+  const html=author(id,c,{edit:'d.items.1',choice:'choiceOrder'});
+  assert.ok(html.indexOf('choice-list-head')<html.indexOf('data-option-key'));
+  assert.ok(html.lastIndexOf('data-option-key')<html.indexOf('data-choice="d.presentation"'));
+  assert.match(html,/data-value="shuffle"/);
+  assert.doesNotMatch(html,/data-path="d.shuffle"/);
+  assert.match(html,/data-path="d.items.1.variable" value="position_2"/);
+  const group=id==='single'?'radiogroup':'group';assert.ok(html.includes('role="'+group+'" aria-label="Правильные варианты"'));
+  assert.equal((html.match(/data-option-key=/g)||[]).length,c.d.items.length);
+ }
+});
