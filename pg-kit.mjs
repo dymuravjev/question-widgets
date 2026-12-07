@@ -42,7 +42,7 @@ export function pgChoice(key, options, aria, config={}){
  }).join('');
  const menu=open?`<div class="combobox__menu choice-menu mode-menu ${points?'difficulty-menu':''}" id="${menuId}" role="listbox" aria-label="${esc(aria)}">${items}</div>`:'';
  const caption=config.triggerIcon?glyph(config.triggerIcon,'btn__icon'):`<span class="btn__caption">${esc(label)}</span>`;
- return `<div class="pg-select-wrap mode-select outcome-select"><button type="button" class="btn btn--link btn--style-link btn--size-m mode-link${config.triggerIcon?' btn--icon order-trigger':''}" ${config.triggerIcon?`title="${esc(aria)}"`: ''} data-choice="${esc(key)}" aria-haspopup="listbox" aria-expanded="${open}" aria-label="${esc(aria)}: ${esc(label)}" ${open?'aria-controls="'+menuId+'"':''}>${caption}</button>${menu}</div>`;
+ return `<div class="pg-select-wrap mode-select outcome-select"><button type="button" class="btn btn--link btn--style-link btn--size-m mode-link${config.triggerIcon?' btn--icon order-trigger'+(config.active?' is-active':''):''}" ${config.triggerIcon?`title="${esc(aria)}"`: ''} data-choice="${esc(key)}" aria-haspopup="listbox" aria-expanded="${open}" aria-label="${esc(aria)}: ${esc(label)}" ${open?'aria-controls="'+menuId+'"':''}>${caption}</button>${menu}</div>`;
 }
 
 export function panelHeader(title,{reset,save,cancel,dirty=true}){
@@ -74,6 +74,14 @@ export function positionMenus(scroll){
   menu.style.maxHeight=Math.max(44,vh-16)+'px';
   if(menu.classList.contains('outcome-icon-picker')){const width=menu.offsetWidth,height=menu.offsetHeight;menu.style.left=Math.max(8,Math.min(r.left-8,vw-width-8))+'px';menu.style.top=Math.max(8,Math.min(r.top-8,vh-height-8))+'px';continue;}
   if(menu.classList.contains('unit-menu')){const width=menu.offsetWidth,height=menu.offsetHeight,overhang=menu.querySelector('.unit-menu-close').offsetWidth/2;menu.style.left=Math.max(8,Math.min(r.right-width+10,vw-width-overhang-8))+'px';menu.style.top=Math.max(8,Math.min(r.top-10,vh-height-8))+'px';continue;}
+  if(trigger.classList.contains('order-trigger')){
+   const gap=4,below=vh-r.bottom-gap-8,above=r.top-gap-8;
+   const down=menu.offsetHeight<=below||below>=above;
+   menu.style.maxHeight=Math.max(24,down?below:above)+'px';
+   menu.style.top=(down?r.bottom+gap:r.top-gap-menu.offsetHeight)+'px';
+   menu.style.left=Math.max(8,Math.min(r.left,vw-menu.offsetWidth-8))+'px';
+   continue;
+  }
   if(combo&&!menu.classList.contains('difficulty-menu'))menu.style.minWidth=Math.min(vw-16,r.width+16)+'px';
   const triggerText=trigger.querySelector('.btn__caption,.combobox__value');
   const itemText=menu.querySelector(attach?'.attachment-menu-heading > span:last-child':'.ui-menu__choice-text,.combobox-option-text');
@@ -146,13 +154,34 @@ export function pgOutcomeIcon(item,i,{id='outcome-color-'+i,open=false,query='',
  return `<div class="pg-select-wrap outcome-color-wrap"><button type="button" class="outcome-color-trigger" data-choice="${esc(id)}" aria-label="Индикатор результата ${i+1}: ${esc(selectedSpec?.name||'Выбрать иконку')}" aria-expanded="${open}" aria-haspopup="dialog" ${open?'aria-controls="choice-'+esc(id)+'"':''}>${indicatorMarkup(item)}</button>${open?`<div id="choice-${esc(id)}" class="ui-menu choice-menu outcome-icon-picker" role="dialog" aria-label="Выбор иконки" data-index="${i}" data-selected="${esc(selected)}"><div class="icon-picker-search"><input data-icon-search placeholder="Найти" aria-label="Поиск иконок" type="search" value="${esc(query)}">${closeButton(closeAttrs,'Закрыть выбор иконки')}</div><div class="icon-picker-body"><div class="icon-picker-results" role="listbox" aria-label="Коллекция иконок">${iconPickerResults(i,selected,{query,category})}</div><div class="icon-picker-tabs" role="group" aria-label="Категории иконок">${tabs.map(([v,n,ic])=>`<button type="button" data-icon-category="${v}" title="${n}" aria-label="${n}" aria-pressed="${(category==='featured'?'status':category)===v}">${ic}</button>`).join('')}</div></div></div>`:''}</div>`;
 }
 
+// Keep both levels visible side by side. When the viewport cannot fit their widths,
+// the source list occupies one panel and its heading returns to the parent list.
+function placeSourceSubmenu(wrap,main,sub,row,place){
+ const margin=8,gap=8,edge=window.innerWidth-12;
+ const parent=main.getBoundingClientRect(),width=sub.getBoundingClientRect().width;
+ const single=parent.width+gap+width>edge-margin;
+ wrap.classList.toggle('source-menu-single',single);
+ main.inert=single;
+ if(single){
+  place(sub,parent.left,parent.top);
+  return;
+ }
+ const rightRoom=edge-parent.right,leftRoom=parent.left-margin;
+ const right=rightRoom>=width+gap||(leftRoom<width+gap&&rightRoom>=leftRoom);
+ const left=right?Math.min(parent.left,edge-width-gap-parent.width):Math.max(parent.left,margin+width+gap);
+ main.style.left=left+'px';
+ place(sub,right?left+parent.width+gap:left-width-gap,row?.top??parent.top);
+}
+
 export function positionFooterMenus(wrap,limitMenu=null){
  const r=wrap.getBoundingClientRect(), main=wrap.querySelector('.pg-main-menu'), sub=wrap.querySelector('.pg-limit-menu');
  const clamp=(x,w)=>Math.max(8,Math.min(x,window.innerWidth-w-12));
  const place=(menu,x,y)=>{if(!menu)return;const b=menu.getBoundingClientRect();menu.style.left=clamp(x,b.width)+'px';menu.style.top=Math.max(8,Math.min(y,window.innerHeight-b.height-8))+'px';};
  if(main){const trigger=wrap.querySelector('[data-action="toggle-options"], [data-b="opt-menu"]');place(main,trigger?.getBoundingClientRect().left||r.left,r.top+5);}
  if(sub){
-  if(limitMenu?.placement==='nested'&&main){
+  if(limitMenu?.placement==='nested'&&main&&sub.classList.contains('attachment-menu')){
+   placeSourceSubmenu(wrap,main,sub,main.querySelector('[data-option-group="materials"]')?.getBoundingClientRect(),place);
+  }else if(limitMenu?.placement==='nested'&&main){
    const m=main.getBoundingClientRect(), row=main.querySelector(`[data-option-group="${limitMenu.id}"]`)?.getBoundingClientRect(), w=sub.getBoundingClientRect().width;
    const x=m.right+w+8<window.innerWidth?m.right-4:m.left-w+4;
    place(sub,x,row?.top||m.top);

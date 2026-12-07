@@ -15,7 +15,7 @@ export function numberRule(id,path,d){
  if(!key){
   if(['min','max','from','to'].includes(group)){
    if(id==='essay')return d.limitLength===false?null:{...integer(),optional:true};
-   if(id==='multi')return integer(group==='max'?1:0,d.items.length);
+   if(id==='multi')return d.limitChoices===false?null:{...integer(group==='max'?1:0,d.items.length),optional:true};
    if(id==='scale')return integer(-Number.MAX_SAFE_INTEGER);
   }
   return shared[group]||null;

@@ -56,13 +56,23 @@ const example={
  diagram:['Дополните схему обработки заявки',{nodes:nodes().map((n,i)=>({...n,editLabel:i===1,editTarget:i===0}))}],
  branch:['Выберите действия при поступлении заявки',{start:'n1',nodes:[{id:'n1',label:'Данные в заявке неполные. Что делать?',options:[{label:'Запросить уточнение',next:'n2',points:1},{label:'Передать дальше',next:'n3',points:0}]},{id:'n2',label:'Данные получены. Следующий шаг?',options:[{label:'Назначить исполнителя',next:'',points:1},{label:'Оставить без ответа',next:'',points:0}]},{id:'n3',label:'Исполнитель вернул заявку. Что делать?',options:[{label:'Уточнить данные и назначить исполнителя',next:'',points:1},{label:'Закрыть заявку',next:'',points:0}]}]}]
 };
-export const optNames={length:'Длина ответа',variable:'Переменная',materials:'Материалы',required:'Заполнять обязательно',hint:'Всплывающая подсказка',visible:'Видимость',validation:'Валидация',comment:'Можно комментировать',attach:'Можно приложить файл'};
+export const optNames={choiceCount:'Количество ответов',length:'Длина ответа',variable:'Переменная',materials:'Материалы',required:'Заполнять обязательно',hint:'Всплывающая подсказка',visible:'Видимость',validation:'Валидация',comment:'Можно комментировать',attach:'Можно приложить файл'};
+const hasCount=value=>value!==''&&value!=null;
+export function choiceCountLimits(d){
+ const enabled=d.limitChoices??(hasCount(d.min)||hasCount(d.max));
+ if(!enabled)return null;
+ return {min:hasCount(d.min)?Number(d.min):0,max:hasCount(d.max)?Number(d.max):d.items.length};
+}
 export function makeConfig(id,level='typical'){
  const [title,params]=example[id],manual=manualOnly.has(id)||id==='algorithm';
  const config={title:level==='first'?'':title,description:level==='maximum'?'Выполните задание и отправьте ответ на проверку.':'',d:structuredClone(params),
   mode:manual?'ручная':'автоматическая',difficulty:'легко',points:2, rubric:'целостно',
   criteria:[{endpoint:'correct',name:'Правильно',percent:100,condition:'Все требования выполнены.',color:'#0b9e31'},{name:'Частично правильно',percent:50,condition:'Ответ выполнен частично.',color:'#eeba55'},{endpoint:'incorrect',name:'Неправильно',percent:0,condition:'Ответ не соответствует требованиям.',color:'#da261c'}],
   opts:level==='maximum'?['required','comment','attach','hint','materials']:[],hint:'Проверьте ответ перед отправкой.',variable:'answer',visibleWhen:'condition',validation:'value > 0',validationMessage:'Ответ не соответствует условию.',materials:level==='maximum'?[{name:'Памятка по передаче смены',url:'./question-media/handover.txt'}]:[]};
+ if(id==='multi'){
+  config.d.limitChoices=level==='maximum';
+  if(!config.d.limitChoices){config.d.min='';config.d.max=''}
+ }
  if(id==='essay'){
   config.d.limitLength=level==='maximum';
   if(!config.d.limitLength){config.d.min='';config.d.max=''}

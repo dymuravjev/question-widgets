@@ -4,7 +4,7 @@ import {positionMenus, layoutChips, positionFooterMenus, reviewRow, refreshOutco
 import {essayCounter,hasEssayLimit} from './text-length.mjs';
 import {toolbarType, typePanel, restoreTypePanel, installTypeNavigation} from './type-navigation.mjs';
 import {visibilityFormula} from './logic.mjs';
-import {visibleTypes,sections,byId,makeConfig,difficulty,keyList,manualOnly} from './question-catalog.mjs';
+import {visibleTypes,sections,byId,makeConfig,difficulty,keyList,manualOnly,choiceCountLimits} from './question-catalog.mjs';
 import {assessmentCriteria,blank,grade,problem,demoAnswer,words,mediaAllowed,bounded,choiceOrder,orderedChoices,markChoiceCorrect} from './question-model.mjs';
 import {author,h,act,glyph,upload,choiceOption,criterionIcon,freshRow,putPath,getPath} from './question-author.mjs';
 import {learner,titleText,reference} from './question-learner.mjs';
@@ -23,9 +23,9 @@ export function mountBank(onLegacy,attachments){
  let id='number',level='typical',view='unanswered',context='isolated',session,editCopy,editNew=false,ink='#245e9c',armed='',pg=true,opts=false,showHint=false,error='',feedback='',recording=null,runId=0,condition=true,returnFocus,drag='',nodeDrag='',tempLine=null,mediaEpoch=0;
  const tracked=f=>{const url=URL.createObjectURL(f);urls.add(url);return url};
  const get=()=>session,c=()=>get().config,a=()=>get().answer;
- let materialPlace='',choice='',iconQuery='',iconCategory='featured',itemDetails=false,keyUndo=null,originalNeighbors=null;
+ let materialPlace='',choice='',iconQuery='',iconCategory='featured',itemDetails=false,editVariable=false,keyUndo=null,originalNeighbors=null;
  const dirty=()=>JSON.stringify(c())!==JSON.stringify(session.saved);
- const locked=()=>view!=='unanswered',u=()=>({view,materialPlace,materialMenu:materialPlace?attachments.menu(materialPlace!=='card'):'',armed,ink,edit:session.edit,opts,recording,error,choice,itemDetails,dirty:dirty(),iconQuery,iconCategory});
+ const locked=()=>view!=='unanswered',u=()=>({view,materialPlace,materialMenu:materialPlace?attachments.menu(materialPlace!=='card'):'',armed,ink,edit:session.edit,opts,recording,error,choice,itemDetails,editVariable,dirty:dirty(),iconQuery,iconCategory});
  const inlineAuthor=mountInlineAuthor($('.bk-preview'),{
   read:()=>({seed:session?.answer?.seed,enabled:!!session&&!frame.hidden&&!locked()&&!session.deleted,draft:session?.config,type:id,selected:session?.answer?.sels,canPick:!locked()&&session?.config.d.presentation!=='выпадающий список'}),
   onEdit(change){
@@ -161,10 +161,10 @@ export function mountBank(onLegacy,attachments){
   }
   collapse();
  }
- function collapse(){session.edit='';editCopy=null;editNew=false;itemDetails=false;keyUndo=null;originalNeighbors=null}
+ function collapse(){session.edit='';editCopy=null;editNew=false;itemDetails=false;editVariable=false;keyUndo=null;originalNeighbors=null}
  function edit(path,added=false){
   if(!added)cancelRow();
-  session.edit=path;editCopy=clone(getPath(c(),path));editNew=added;
+  session.edit=path;editCopy=clone(getPath(c(),path));editNew=added;editVariable=Boolean(editCopy.variable);
   right();const el=$('.bk-editor .input__control');el?.focus({preventScroll:true});
  }
  function keyValues(item){return {key:item.key,chosen:item.chosen,otherwise:item.otherwise}}
@@ -359,12 +359,20 @@ export function mountBank(onLegacy,attachments){
  case 'opt-menu':opts=!opts;right();return;case 'toggle-opt':{
  const k=el.dataset.key;
  if(k==='materials')c().materials=[];
+ if(k==='choiceCount'){
+  const d=c().d;d.limitChoices=!choiceCountLimits(d);d.min='';d.max='';
+  opts=false;error='';render();if(d.limitChoices)$('[data-path="d.min"]')?.focus();return;
+ }
  if(k==='length'){
   const d=c().d;d.limitLength=!hasEssayLimit(d);d.min='';d.max='';
   opts=false;error='';render();if(d.limitLength)$('[data-path="d.min"]')?.focus();return;
  }
  c().opts=c().opts.includes(k)?c().opts.filter(t=>t!==k):[...c().opts,k];opts=false;render();return}
  case 'rm-material':c().materials.splice(i,1);if(!c().materials.length)c().opts=c().opts.filter(k=>k!=='materials');render();return;
+ case 'option-variable':{
+  editVariable=true;right();
+  $('input[data-path="'+CSS.escape(session.edit+'.variable')+'"]')?.focus({preventScroll:true});return;
+ }
  case 'option-details':itemDetails=!itemDetails;right();$('[data-b="option-details"]')?.focus({preventScroll:true});return;
  case 'drop-choice':{
   const openId=session.edit.startsWith('d.items.')?getPath(c(),session.edit)?.id:null;

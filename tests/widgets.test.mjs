@@ -245,3 +245,53 @@ test('Числовые поля учитывают назначение, фор�
  const c=makeConfig('essay','maximum');c.criteria[1].percent='75rr';
  assert.equal(grade('essay',c,demoAnswer('essay',c)).status,'config');
 });
+
+test('Пустая переменная варианта открывается командой и показывает плавающую метку',()=>{
+ for(const id of ['single','multi']){
+  const c=makeConfig(id),state={edit:'d.items.0'};
+  const command=author(id,c,state);
+  assert.match(command,/data-b="option-variable"/);
+  assert.doesNotMatch(command,/data-path="d.items.0.variable"/);
+  const empty=author(id,c,{...state,editVariable:true});
+  assert.match(empty,/data-path="d.items.0.variable" value=""/);
+  assert.match(empty,/pg-jump-label-text">Переменная</);
+  c.d.items[0].variable='position_1';
+  const filled=author(id,c,state);
+  assert.match(filled,/data-path="d.items.0.variable" value="position_1"/);
+  assert.doesNotMatch(filled,/data-b="option-variable"/);
+ }
+});
+
+test('Количество ответов подключается отдельно и поддерживает каждую границу независимо',()=>{
+ for(const level of ['first','typical','maximum']){
+  const html=author('multi',makeConfig('multi',level));
+  assert.equal(html.includes('data-path="d.min"'),level==='maximum');
+  assert.equal(html.includes('data-path="d.max"'),level==='maximum');
+  assert.equal(html.includes('data-footer-option="choiceCount"'),level!=='maximum');
+ }
+ assert.doesNotMatch(author('single',makeConfig('single')),/data-footer-option="choiceCount"/);
+ const c=makeConfig('multi'),key=demoAnswer('multi',c);
+ const one={...key,sels:key.sels.slice(0,1)},all={...key,sels:c.d.items.map(i=>i.id)};
+ Object.assign(c.d,{limitChoices:true,min:2,max:''});
+ assert.equal(grade('multi',c,one).status,'invalid');
+ assert.equal(grade('multi',c,key).ratio,1);
+ Object.assign(c.d,{min:'',max:2});
+ assert.equal(grade('multi',c,all).status,'invalid');
+ assert.equal(grade('multi',c,one).ratio,0);
+ c.d.limitChoices=false;
+ assert.equal(grade('multi',c,all).status,'graded');
+ delete c.d.limitChoices;
+ assert.equal(grade('multi',c,all).status,'invalid');
+});
+
+test('Утверждение использует редактор правильного ответа в строке заголовка',()=>{
+ const c=makeConfig('boolean'),answer=demoAnswer('boolean',c);
+ const html=author('boolean',c);
+ assert.match(html,/answer-card"><div class="checking-header">[^<]*<[^>]+group-heading[^>]*><span>Правильный ответ<\/span>.*?data-choice="d.truth"/);
+ assert.doesNotMatch(html,/>Эталон</);
+ assert.equal(grade('boolean',c,answer).ratio,1);
+ c.d.truth=c.d.truth==='верно'?'неверно':'верно';
+ assert.equal(grade('boolean',c,answer).ratio,0);
+ answer.value=c.d.truth;
+ assert.equal(grade('boolean',c,answer).ratio,1);
+});

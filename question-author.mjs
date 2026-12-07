@@ -1,4 +1,4 @@
-import {byId,manualOnly,optNames,keyList} from './question-catalog.mjs';
+import {byId,manualOnly,optNames,keyList,choiceCountLimits} from './question-catalog.mjs';
 import {words,orderedChoices,choiceOrder,assessmentCriteria} from './question-model.mjs';
 import {DIFFICULTIES} from './logic.mjs';
 import {
@@ -55,7 +55,6 @@ const imageIds=['point','markers','objects','puzzle','sketch'];
 const props={
  file:[['Форматы','formats'],['Количество файлов','count','number'],['Размер файла, МБ','mb','number']],
  audio:[['Источник','source','select',['запись или файл','только запись','только файл']],['Форматы','formats'],['Длительность, с','seconds','number'],['Размер файла, МБ','mb','number']],
- boolean:[['Эталон','truth','select',['верно','неверно']]],
  calculated:[['Формула','expression'],['Допуск ±','tolerance','number'],['ед. изм.','unit']],
  scale:[['Начало','min','number'],['Конец','max','number'],['Левая подпись','low'],['Правая подпись','high'],['Верно от','from','number'],['Верно до','to','number']],
  matrix:[['Несколько значений в строке','multiple','check']],
@@ -127,7 +126,9 @@ export function choiceOption(id,c,u,item,i){
   return `<div class="choice-option" data-choice-item="${h(item.id)}">${key}${title}${remove}</div>`;
  }
  const name=input(path+'.label',item.label,'Название',{placeholder:'Название варианта'});
- const variable=input(path+'.variable',item.variable??'','Переменная варианта',{placeholder:'Переменная',suffixHtml:kitGlyph('e971','choice-var-icon')});
+ const variable=u.editVariable||item.variable
+  ? input(path+'.variable',item.variable??'','Переменная варианта',{top:true,topLabel:'Переменная'})
+  : act('option-variable','Задать переменную варианта',kitGlyph('e971','btn__icon'),'btn btn--ghost btn--style-label btn--icon btn--size-m');
  const moves=choiceMoves(c.d,u,i);
  const more=moves&&act('option-details','Параметры варианта',kitGlyph('eab4','btn__icon'),'btn btn--ghost btn--style-label btn--icon btn--size-m','aria-expanded="'+Boolean(u.itemDetails)+'"');
  return `<div class="choice-option is-editing bk-editor" data-choice-item="${h(item.id)}">${key}<div class="choice-name">${name}${more}</div><div class="choice-fields">${variable}${editControls()}</div>${moves}</div>`;
@@ -135,14 +136,20 @@ export function choiceOption(id,c,u,item,i){
 
 function choiceSettings(id,c,u){
  const d=c.d,add=act('row-add','Добавить вариант',kitGlyph('e95d','btn__icon'),'btn btn--ghost btn--icon btn--size-m choice-add','data-key="items"');
- const order=select(u,'choiceOrder',choiceOrder(d),'Порядок вариантов',orderModes,{triggerIcon:'e909'});
+ const order=select(u,'choiceOrder',choiceOrder(d),'Порядок вариантов',orderModes,{triggerIcon:'e909',active:choiceOrder(d)!=='manual'});
  const header='<div class="choice-list-head">'+heading('Варианты')+add+order+'</div>';
  const indices=new Map(d.items.map((item,i)=>[item,i]));
  const items=orderedChoices(d).map(item=>choiceOption(id,c,u,item,indices.get(item))).join('');
  const group='<div class="choice-list" role="'+(id==='single'?'radiogroup':'group')+'" aria-label="Правильные варианты">'+items+'</div>';
  const view=field(u,'Вид','d.presentation',d.presentation,'select',viewModes);
- const limits=id==='multi'?propertyRows(field(u,'Минимум ответов','d.min',d.min,'number')+field(u,'Максимум ответов','d.max',d.max,'number')):'';
- return cloud(header+group,'choice-settings')+cloud(propertyRows(view)+(limits||''),'choice-view');
+ let limits='';
+ if(id==='multi'&&choiceCountLimits(d)){
+  const min=input('d.min',d.min,'Минимум ответов',{inputmode:'numeric',width:48,placeholder:'от'});
+  const max=input('d.max',d.max,'Максимум ответов',{inputmode:'numeric',width:48,placeholder:'до'});
+  const range='<div class="choice-count-range">'+min+'<span aria-hidden="true">–</span>'+max+'</div>';
+  limits=propertyRow('Количество ответов',range+removeOption('choiceCount'));
+ }
+ return cloud(header+group,'choice-settings')+cloud(propertyRows(view+limits),'choice-view');
 }
 
 function group(id,c,u,[title,key,schema]){
@@ -231,6 +238,10 @@ function essaySettings(d,u) {
 
 function typeSettings(id,c,u) {
   if(id==='single'||id==='multi')return choiceSettings(id,c,u);
+  if(id==='boolean'){
+   const truth=select(u,'d.truth',c.d.truth,'Правильный ответ',['верно','неверно']);
+   return cloud('<div class="checking-header">'+heading('Правильный ответ')+truth+'</div>','answer-card');
+  }
   let fields='', extras='';
   if(id==='essay')return hasEssayLimit(c.d)?essaySettings(c.d,u):'';
   for(const s of props[id]||[]) fields+=annotated(c,u,'d',s);
@@ -241,7 +252,7 @@ function typeSettings(id,c,u) {
   return (fields||extras?cloud(heading('Ответ')+(fields?propertyRows(fields):'')+extras,'answer-card'):'')+(tables[id]||[]).map(t=>group(id,c,u,t)).join('');
 }
 
-const optionIcons={variable:'e971',materials:'e671',required:'eae0',comment:'e65d',attach:'e671',hint:'e64b',visible:'e9f1',validation:'e675',length:'eac2'};
+const optionIcons={variable:'e971',materials:'e671',required:'eae0',comment:'e65d',attach:'e671',hint:'e64b',visible:'e9f1',validation:'e675',length:'eac2',choiceCount:'eac2'};
 function extraOptions(c,u) {
   const flags=['required','comment','attach'].filter(k=>c.opts.includes(k)).map(k=>'<div class="pg-present-option"><span>'+h(optNames[k])+'</span>'+removeOption(k)+'</div>').join('');
   let result=flags?cloud(flags,'answer-card'):'';
@@ -257,8 +268,9 @@ function extraOptions(c,u) {
 }
 
 function footer(id,c,u) {
-  const available=Object.keys(optionIcons).filter(k=>k!=='length'&&!c.opts.includes(k));
+  const available=Object.keys(optionIcons).filter(k=>!['length','choiceCount'].includes(k)&&!c.opts.includes(k));
   if(id==='essay'&&!hasEssayLimit(c.d))available.push('length');
+  if(id==='multi'&&!choiceCountLimits(c.d))available.push('choiceCount');
   if(!available.length)return '';
   const item=k=>{
     const materials=k==='materials',open=materials&&u.materialPlace==='nested';
