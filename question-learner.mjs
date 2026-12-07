@@ -29,7 +29,7 @@ function graphView(id,d,a){
 export function learner(id,c,a,u){
  const d=c.d,lock=u.view!=='unanswered';let body='';
  if(id==='essay'||id==='code'||id==='formula'){
- const ph=id==='essay'?d.template||'Введите ответ':id==='code'?d.starter:'Введите формулу';
+ const ph=id==='essay'?'Введите ответ':id==='code'?d.starter:'Введите формулу';
  body=area(id==='code'?'Программный код':'Ответ','value',a.value,ph,id==='code'?'class="bk-code" spellcheck="false"':'');
  if(id==='code')body=txt(d.language)+body+d.tests.filter(t=>!t.hidden).map(t=>'<div class="bk-test">'+h(t.label)+'<code>'+h(t.input)+' → '+h(t.key)+'</code></div>').join('');
  if(id==='formula')body=txt([d.variables,d.domain].filter(Boolean).join(' · '))+body+'<div class="bk-tools">'+['π','²','³','√','×','÷','(',')'].map(k=>act('symbol',k,k,'bk-chip','data-value="'+k+'"')).join('')+'</div>';
@@ -92,6 +92,7 @@ export function learner(id,c,a,u){
  return '<div class="bk-entry">'+body+'</div>';
 }
 export function reference(id,d,a){
+ if(id==='essay')return '';
  if(d.reference)return d.reference;
  const names=(rows,key)=>rows.map(r=>r[key]).join(' · ');
  switch(id){

@@ -1,4 +1,4 @@
-import {lengthError} from './text-length.mjs';
+import {lengthError,essayLengthUnit} from './text-length.mjs';
 import {validationFormula,visibilityFormula} from './logic.mjs';
 import {byId,manualOnly,norm,splitList,keyList} from './question-catalog.mjs';
 export const bounded=(n,lo,hi)=>Math.max(lo,Math.min(hi,n));
@@ -38,19 +38,8 @@ export function markChoiceCorrect(type,d,id,checked) {
  if(!item||item.key===checked)return;
  if(type==='single'){
   if(!checked)return;
-  // In weighted questions the radio denotes the full-credit answer.
-  if(d.weighted){
-   const best=d.items.reduce((top,row)=>Number(row.chosen)>Number(top.chosen)?row:top);
-   if(Number(best.chosen)>Number(item.chosen))[best.chosen,item.chosen]=[item.chosen,best.chosen];
-   if(!(item.chosen>0))item.chosen=1;
-  }
   for(const row of d.items)row.key=row===item;
- }else{
-  // Keep the standard score consistent with the key. Authored scores stay editable.
-  const defaultScore=item.otherwise===0&&(item.chosen===(item.key?1:-1)||item.chosen===0);
-  item.key=checked;
-  if(defaultScore)item.chosen=checked?1:-1;
- }
+ }else item.key=checked;
 }
 
 export function blank(id,c,seed=1){
@@ -85,46 +74,55 @@ export function comparablePaths(d){
 }
 const finite=v=>v!==''&&v!=null&&Number.isFinite(Number(v));
 const between=(v,lo,hi)=>finite(v)&&Number(v)>=lo&&Number(v)<=hi;
+export function assessmentCriteria(id,c) {
+ const manual=manualOnly.has(id)||c.mode==='ручная';
+ if(manual&&c.rubric==='по критериям')return c.criteria;
+ return [100,0].map(percent=>c.criteria.find(k=>Number(k.percent)===percent)).filter(Boolean);
+}
 export function problem(id,c){
  const d=c.d;if(!c.title.trim())return 'Введите текст вопроса.';
- if(!finite(c.points)||c.points<=0||c.score==='зачёт'&&!between(c.threshold,0,c.points))return 'Проверьте баллы и порог зачёта.';
+ if(!finite(c.points)||c.points<=0)return 'Проверьте баллы сложности.';
  if(c.opts.includes('visible')&&visibilityFormula(c.visibleWhen).error)return 'Проверьте формулу видимости.';
  if(c.opts.includes('validation')&&validationFormula(c.validation,'number',1).error)return 'Проверьте формулу валидации (например, value >= 1).';
- if(c.criteria.some(k=>!k.name.trim()||!between(k.percent,0,100)))return 'Проверьте названия критериев и проценты.';
+ if(assessmentCriteria(id,c).some(k=>!k.name.trim()||!between(k.percent,0,100)))return 'Проверьте названия критериев и проценты.';
  for(const key of ['items','cols','rows','pairs','gaps','nodes','zones','steps','tests','vars'])if(d[key]&&(!d[key].length||d[key].some(x=>!String(x.label??'').trim())))return 'Заполните названия всех элементов.';
  if(d.items&&d.items.length<2)return 'Добавьте минимум два варианта.';
- if(id==='single'&&(!d.weighted&&d.items.filter(x=>x.key).length!==1||d.weighted&&!d.items.some(x=>x.chosen>0))||id==='multi'&&!d.items.some(x=>x.key))return 'Отметьте верные варианты.';
+ if(id==='single'&&d.items.filter(x=>x.key).length!==1||id==='multi'&&!d.items.some(x=>x.key))return 'Отметьте верные варианты.';
  if(id==='multi'&&(!between(d.min,0,d.max)||!between(d.max,1,d.items.length)||!between(d.items.filter(x=>x.key).length,d.min,d.max)))return 'Проверьте лимиты выбора и ключ.';
  if(['file','audio','video'].includes(id)&&(!between(d.count,1,20)||!(d.mb>0)||('seconds' in d&&!(d.seconds>0))||!d.formats.trim()))return 'Проверьте форматы и ограничения файла.';
- if(id==='essay'&&([d.min,d.max].some(n=>n!==''&&n!=null&&(!Number.isSafeInteger(Number(n))||Number(n)<0))||((d.minUnit||'words')===(d.maxUnit||'words')&&d.min!==''&&d.max!==''&&Number(d.min)>Number(d.max))))return 'Проверьте ограничения объёма.';
+ if(id==='essay'&&([d.min,d.max].some(n=>n!==''&&n!=null&&(!Number.isSafeInteger(Number(n))||Number(n)<0))||(finite(d.min)&&finite(d.max)&&Number(d.min)>Number(d.max))))return 'Проверьте ограничения объёма.';
  if(id==='scale'&&(!Number.isInteger(d.min)||!Number.isInteger(d.max)||d.min>=d.max||d.max-d.min>20||!between(d.from,d.min,d.max)||!between(d.to,d.from,d.max)))return 'Проверьте границы шкалы и принимаемый диапазон.';
  if(id==='calculated'){if(d.vars.some(v=>!/^\w+$/.test(v.label)||!(/^[a-zA-Z_]/.test(v.label))||!(v.step>0)||!finite(v.min)||!finite(v.max)||v.min>v.max)||new Set(d.vars.map(v=>v.label)).size!==d.vars.length||!(d.tolerance>=0))return 'Проверьте имена и диапазоны переменных.';
  try{arithmetic(d.expression,generate(d));}catch(e){return e.message}}
  if(id==='matrix'&&d.rows.some(r=>!keyList(r.key).length||!d.multiple&&keyList(r.key).length!==1||keyList(r.key).some(k=>!d.cols.some(col=>col.id===k))))return 'Укажите ключ для каждой строки матрицы.';
  if(id==='match'&&d.pairs.some(p=>!p.key.trim())||id==='match'&&!d.reuse&&new Set(d.pairs.map(p=>norm(p.key))).size!==d.pairs.length)return 'Проверьте правые части пар и разрешение повторов.';
  if(['gaps','worddrop'].includes(id)){const ids=[...d.passage.matchAll(/\{([^{}]+)\}/g)].map(m=>m[1]);if(ids.length!==d.gaps.length||d.gaps.some(g=>!ids.includes(g.id)||!g.key.trim()||g.kind==='список'&&!splitList(g.choices).includes(g.key)||g.kind==='число'&&!finite(g.key)))return 'Вставьте каждый пропуск в текст один раз и заполните его эталон.';}
- if(id==='highlight'&&(!keyList(d.targets).length||keyList(d.targets).some(v=>!Number.isInteger(Number(v))||!between(v,1,words(d).length))||Number(d.penalty)<0))return 'Отметьте хотя бы одно слово в тексте и проверьте штраф.';
+ if(id==='highlight'&&(!keyList(d.targets).length||keyList(d.targets).some(v=>!Number.isInteger(Number(v))||!between(v,1,words(d).length))))return 'Отметьте слова в тексте.';
  if(d.zones&&d.zones.some(z=>!between(z.x,0,100)||!between(z.y,0,100)||!between(z.r,1,60)))return 'Проверьте положение и радиус зон.';
  if(id==='table'&&(!cells(d).some(x=>x.editable)||d.rows.some(r=>String(r.key).split('|').length!==d.cols.length||keyList(r.editable).some(n=>!between(n,1,d.cols.length)))))return 'Укажите значения столбцов и номера редактируемых ячеек.';
  if(id==='tree'&&(d.nodes.filter(n=>!n.parent).length!==1||graphIssue(d.nodes,'parent',d.depth)))return 'У дерева должен быть один корень. Проверьте вложенность и циклы.';
  if(id==='order'&&d.alternative&&(splitList(d.alternative).length!==d.items.length||new Set(splitList(d.alternative)).size!==d.items.length||splitList(d.alternative).some(v=>!d.items.some(i=>i.label===v))))return 'Альтернативный порядок должен содержать все элементы по одному разу.';
  if(id==='algorithm'&&algorithmIssue(d))return 'Проверьте старт, достижимость узлов и выход из алгоритма.';
  if(id==='diagram'&&(graphIssue(d.nodes,'target')||id==='diagram'&&!d.nodes.some(n=>n.editLabel||n.editTarget)))return 'Проверьте переходы и редактируемые элементы.';
- if(id==='steps'&&(d.steps.length<2||d.steps.some(s=>!(s.weight>0)||!s.key.trim()||s.kind==='выбор'&&!splitList(s.choices).includes(s.key))))return 'Добавьте минимум два шага с корректными эталонами и положительными весами.';
+ if(id==='steps'&&(d.steps.length<2||d.steps.some(s=>!s.key.trim()||s.kind==='выбор'&&!splitList(s.choices).includes(s.key))))return 'Добавьте минимум два шага с корректными эталонами.';
  if(id==='branch'){try{if(!d.start||d.nodes.some(n=>n.options.length<2||n.options.some(o=>!o.label.trim()||!finite(o.points)||o.points<0))||!(branchMax(d)>0)||!comparablePaths(d))return 'Проверьте переходы и равенство максимальных баллов веток.';}catch(e){return e.message}}
  if(id==='puzzle'&&(!Number.isInteger(d.size)||!between(d.size,2,6)))return 'Размер пазла — от 2 до 6.';
- if(id==='code'){try{if(!(d.timeout>=50&&d.timeout<=2000)||d.tests.some(t=>{JSON.parse(t.input);JSON.parse(t.key);return !(t.weight>0)}))throw Error()}catch{return 'Проверьте JSON тестов, веса и лимит времени (50–2000 мс).';}}
+ if(id==='code'){
+  if(!between(d.timeout,50,2000))return 'Укажите лимит времени от 50 до 2000 мс.';
+  try{for(const t of d.tests){JSON.parse(t.input);JSON.parse(t.key)}}catch{return 'Проверьте JSON тестов.'}
+ }
  if(id==='canvas'&&(!between(d.width,120,1600)||!between(d.height,100,1000)))return 'Проверьте размеры холста.';
  return '';
 }
 export function demoAnswer(id,c,seed=1){
  const a=blank(id,c,seed),d=c.d;a.touched=true;
  switch(id){
- case 'single':a.sels=[(d.weighted?[...d.items].sort((a,b)=>b.chosen-a.chosen||Number(b.key)-Number(a.key))[0]:d.items.find(i=>i.key)).id];break;
+ case 'single':a.sels=[d.items.find(i=>i.key).id];break;
  case 'multi':a.sels=d.items.filter(i=>i.key).map(i=>i.id);break;
  case 'boolean':a.value=d.truth;break;case 'scale':a.value=String(d.from);break;
  case 'calculated':a.value=String(arithmetic(d.expression,generate(d,seed)));break;
- case 'essay':case 'formula':case 'code':a.value=d.reference;break;
+ case 'essay':a.value='Перечислю открытые заявки, сроки и ответственных.';break;
+ case 'formula':case 'code':a.value=d.reference;break;
  case 'audio':case 'video':case 'file':{const f=id==='audio'?['Передача смены.ogg','./question-media/handover.ogg']:id==='video'?['План этажа.webm','./question-media/route.webm']:['Передача смены.txt','./question-media/handover.txt'];a.files=[{name:f[0],url:f[1]}];break}
  case 'matrix':d.rows.forEach(r=>a.map[r.id]=keyList(r.key));break;
  case 'match':d.pairs.forEach(r=>a.map[r.id]=r.key);break;
@@ -148,26 +146,25 @@ export function demoAnswer(id,c,seed=1){
 export function fractions(id,d,a){
  const bool=val=>val?1:0, eq=(p,q)=>norm(p)===norm(q), numeric=(p,q)=>String(p??'').trim()!==''&&Number(String(p).replace(',','.'))===Number(q);
  switch(id){
- case 'single':{const pick=d.items.find(i=>i.id===a.sels[0]);return [d.weighted?bounded((pick?.chosen||0)/Math.max(...d.items.map(i=>i.chosen)),0,1):bool(pick?.key)]}
- case 'multi':{const items=d.items,chosen=new Set(a.sels);if(items.some(i=>i.violation==='критическое'&&chosen.has(i.id)!==i.key))return [0];
- const max=items.reduce((s,i)=>s+Math.max(0,i.key?i.chosen:i.otherwise),0);
- if(max===0)return [bool(items.every(i=>i.key===chosen.has(i.id)))];
- const total=items.reduce((s,i)=>s+(chosen.has(i.id)?Number(i.chosen):Number(i.otherwise))-(chosen.has(i.id)!==i.key&&i.violation==='нарушение'?1:0),0);
- return [bounded(total/max,0,1)]}
+ case 'single':case 'multi':return [bool(equal([...a.sels].sort(),d.items.filter(i=>i.key).map(i=>i.id).sort()))];
  case 'boolean':return [bool(a.value===d.truth)];case 'scale':return [bool(between(a.value,d.from,d.to))];
  case 'calculated':return [bool(a.value.trim()!==''&&Math.abs(Number(a.value.replace(',','.'))-arithmetic(d.expression,generate(d,a.seed)))<=Number(d.tolerance)+1e-9)];
  case 'matrix':return d.rows.map(r=>bool(selectedKeys(r.key)===[...(a.map[r.id]||[])].sort().join(',')));
- case 'match':return d.pairs.map(p=>bool(eq(a.map[p.id],p.key)));case 'order':{const orders=[d.items.map(i=>i.id)];if(d.alternative)orders.push(splitList(d.alternative).map(l=>d.items.find(i=>i.label===l)?.id));return orders.map(o=>o.map((k,i)=>bool(k===a.order[i]))).sort((u,v)=>v.reduce((a,b)=>a+b)-u.reduce((a,b)=>a+b))[0]}
+ case 'match':return d.pairs.map(p=>bool(eq(a.map[p.id],p.key)));case 'order':{const orders=[d.items.map(i=>i.id)];if(d.alternative)orders.push(splitList(d.alternative).map(l=>d.items.find(i=>i.label===l)?.id));return [bool(orders.some(order=>equal(order,a.order)))]}
  case 'gaps':case 'worddrop':return d.gaps.map(g=>bool(id==='worddrop'?a.map[g.id]===g.id:g.kind==='число'?numeric(a.map[g.id],g.key):splitList(g.key).some(v=>eq(a.map[g.id],v))));
- case 'highlight':{const keys=new Set(keyList(d.targets));return [bounded(a.sels.reduce((s,i)=>s+(keys.has(i)?1:-Number(d.penalty)),0)/keys.size,0,1)]}
+ case 'highlight':return [bool(equal([...a.sels].sort(),keyList(d.targets).sort()))];
  case 'point':case 'markers':case 'objects':return d.zones.map(z=>{const p=a.map[z.id];return bool(p&&Math.hypot(p[0]-z.x,p[1]-z.y)<=Number(z.r)+1e-6)});
  case 'puzzle':return a.order.map((p,i)=>bool(Number(p)===i&&(!d.rotate||!(a.turns[p]%4))));
  case 'table':return cells(d).filter(x=>x.editable).map(x=>bool(eq(a.map[x.id],x.key)));
  case 'tree':return d.nodes.map(n=>bool((n.parent||'root')===a.map[n.id]));
  case 'algorithm':return d.nodes.flatMap(n=>[bool((n.target||'end')===a.map[n.id]),...(n.condition?[bool((n.alt||'end')===a.map[n.id+':alt'])]:[])]);
  case 'diagram':return d.nodes.flatMap(n=>[...(n.editLabel?[bool(eq(a.map[n.id+':label'],n.label))]:[]),...(n.editTarget?[bool((n.target||'end')===a.map[n.id])]:[])]);
- case 'steps':return [d.steps.reduce((s,n)=>s+n.weight*(n.kind==='развёрнутый'?(a.reviews[n.id]??0)/100:bool(n.kind==='число'?numeric(a.map[n.id],n.key):eq(a.map[n.id],n.key))),0)/d.steps.reduce((s,n)=>s+Number(n.weight),0)];
- case 'branch':return [a.route.reduce((s,r)=>s+d.nodes.find(n=>n.id===r.id).options[r.i].points,0)/branchMax(d)];
+ case 'steps':return d.steps.map(n=>bool(n.kind==='развёрнутый'?a.reviews[n.id]===100:n.kind==='число'?numeric(a.map[n.id],n.key):eq(a.map[n.id],n.key)));
+ case 'branch':{
+  const maximum=branchMax(d);
+  const score=a.route.reduceRight((total,r)=>Number(d.nodes.find(n=>n.id===r.id).options[r.i].points)+total,0);
+  return [bool(score===maximum)];
+ }
  case 'code':return [a.testRatio??0];
  default:return [0]}
 }
@@ -186,19 +183,18 @@ export function grade(id,c,a){
  const d=c.d,err=problem(id,c);if(err)return {status:'config',message:err};
  if(!a.touched&&!c.opts.includes('required')&&incomplete(id,d,a))return {status:'skipped',message:'Ответ не дан.'};
  if(incomplete(id,d,a))return {status:'invalid',message:'Заполните ответ.'};
- if(id==='essay'){const message=lengthError(a.value,d.min,d.max,d.minUnit||'words',d.maxUnit||'words');if(message)return {status:'invalid',message}}
+ if(id==='essay'){const message=lengthError(a.value,d.min,d.max,essayLengthUnit(d));if(message)return {status:'invalid',message}}
  if(id==='multi'&&!between(a.sels.length,d.min,d.max))return {status:'invalid',message:'Выберите от '+d.min+' до '+d.max+' вариантов.'};
  if(c.opts.includes('validation')){const count=id==='essay'||id==='formula'||id==='code'?a.value.length:id==='scale'||id==='calculated'?Number(a.value.replace(',','.')):a.sels.length||a.files.length||a.drawing.length||a.route.length||Object.keys(a.map).length||a.order.length||Number(!!a.value);if(!validationFormula(c.validation,'number',count).value)return {status:'invalid',message:c.validationMessage}}
  if(id==='tree'){const nodes=d.nodes.map(n=>({...n,parent:a.map[n.id]==='root'?'':a.map[n.id]}));if(nodes.filter(n=>!n.parent).length!==1||graphIssue(nodes,'parent',d.depth))return {status:'invalid',message:'Соберите дерево с одним корнем, без циклов, в пределах заданной глубины.'}}
- if(c.score==='без оценки')return {status:'ungraded',message:'Ответ принят без оценки.'};
  let ratio;
- if(c.mode==='ручная'||manualOnly.has(id)){if(a.review==null)return {status:'pending',message:'Ожидает ручной проверки'};ratio=a.review/100}
+ const manual=manualOnly.has(id)||c.mode==='ручная';
+ if(manual){if(a.review==null)return {status:'pending',message:'Ожидает ручной проверки'};ratio=a.review/100}
  else if(id==='steps'&&d.steps.some(s=>s.kind==='развёрнутый'&&a.reviews[s.id]==null))return {status:'pending',message:'Ожидает проверки развёрнутого ответа на шаге.'};
  else if(id==='code'&&a.testRatio==null)return {status:'run',message:'Выполняются тесты…'};
- else {const fs=fractions(id,d,a);ratio=fs.reduce((s,k)=>s+k,0)/fs.length;
- if(id==='multi'&&!c.partial)ratio=Number(d.items.every(i=>i.key===a.sels.includes(i.id)));else if(!c.partial)ratio=Number(ratio>=1-1e-9)}
+ else {const parts=fractions(id,d,a);ratio=Number(parts.length>0&&parts.every(value=>value===1))}
  ratio=bounded(ratio,0,1);const points=Math.round(c.points*ratio*100)/100;
- const label=c.score==='зачёт'?(points>=c.threshold?'Зачёт':'Незачёт'):c.mode==='ручная'?c.criteria.find(k=>Number(k.percent)===a.review)?.name:c.criteria.find(k=>k.percent===(ratio===1?100:ratio===0?0:50))?.name||'Частично правильно';
+ const label=assessmentCriteria(id,c).find(k=>Number(k.percent)===Number(manual?a.review:ratio*100))?.name;
  return {status:'graded',ratio,points,message:(label||'Проверено')+' · '+String(points).replace('.',',')+' из '+String(c.points).replace('.',',')+' баллов'};
 }
 export function mediaAllowed(file,d){

@@ -26,7 +26,7 @@ const structure=()=>[{id:'i1',label:'Проект',parent:''},{id:'i2',label:'А
 const nodes=()=>[{id:'i1',label:'Принять заявку',target:'i2'},{id:'i2',label:'Проверить данные',target:'i3'},{id:'i3',label:'Передать в работу',target:''}];
 const gaps=()=>[{id:'i1',label:'Кто проверяет заявку',kind:'текст',key:'координатор',choices:'координатор | диспетчер'},{id:'i2',label:'Срок в днях',kind:'число',key:'2',choices:'1 | 2 | 3'}];
 const example={
- essay:['Как вы передадите смену коллеге?',{min:3,max:200,template:'',reference:'Перечислю открытые заявки, сроки и ответственных.'}],
+ essay:['Как вы передадите смену коллеге?',{min:3,max:200,lengthUnit:'words'}],
  file:['Приложите отчёт о передаче смены',{formats:'*',count:2,mb:10}],
  audio:['Запишите сообщение о передаче смены иностранному коллеге',{formats:'audio/*',count:1,mb:25,seconds:90,source:'запись или файл'}],
  video:['Покажите на видео, где на плане находится переговорная',{formats:'video/*',count:1,mb:50,seconds:90,source:'запись или файл'}],
@@ -60,7 +60,7 @@ export const optNames={variable:'Переменная',materials:'Материа
 export function makeConfig(id,level='typical'){
  const [title,params]=example[id],manual=manualOnly.has(id)||id==='algorithm';
  const config={title:level==='first'?'':title,description:level==='maximum'?'Выполните задание и отправьте ответ на проверку.':'',d:structuredClone(params),
-  mode:manual?'ручная':'автоматическая',score:id==='scale'?'без оценки':'баллы',partial:true,difficulty:'легко',points:2,threshold:1, rubric:'целостно',
+  mode:manual?'ручная':'автоматическая',difficulty:'легко',points:2, rubric:'целостно',
   criteria:[{name:'Правильно',percent:100,condition:'Все требования выполнены.',color:'#0b9e31'},{name:'Частично правильно',percent:50,condition:'Ответ выполнен частично.',color:'#eeba55'},{name:'Неправильно',percent:0,condition:'Ответ не соответствует требованиям.',color:'#da261c'}],
   opts:level==='maximum'?['required','comment','attach','hint','materials']:[],hint:'Проверьте ответ перед отправкой.',variable:'answer',visibleWhen:'condition',validation:'value > 0',validationMessage:'Ответ не соответствует условию.',materials:level==='maximum'?[{name:'Памятка по передаче смены',url:'./question-media/handover.txt'}]:[]};
  if(level==='first'){
@@ -79,7 +79,6 @@ export function makeConfig(id,level='typical'){
   if(id==='puzzle')config.d.rotate=true;
   if(id==='algorithm'){config.d.nodes[1].condition='Данные полные';config.d.nodes[1].alt='i1';config.d.allowCycles=true}
   if(id==='order')config.d.alternative='Принять заявку | Передать в работу | Проверить данные | Закрыть заявку';
-  if(id==='single'){config.d.weighted=true;config.d.items[2].chosen=0.5}
   if(id==='matrix'){config.d.multiple=true;config.d.rows[0].key='i1,i2'}
   if(id==='steps')config.d.steps.push({id:'s3',label:'Обоснуйте решение',kind:'развёрнутый',choices:'',key:'Объяснены срок и роль координатора.',weight:2});
  }

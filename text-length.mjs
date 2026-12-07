@@ -27,12 +27,15 @@ export function lengthError(value, min, max, minUnit = 'chars', maxUnit = minUni
   if (max !== '' && max != null && countLength(value, maxUnit) > Number(max)) return 'Введите не более ' + max + ' ' + units[maxUnit][0] + '.';
   return '';
 }
+const hasBound = value => value !== '' && value != null;
+export function essayLengthUnit(d) {
+  return d.lengthUnit || (hasBound(d.min) && d.minUnit) || d.maxUnit || d.minUnit || 'words';
+}
 export function essayCounter(value, d) {
-  const lo = d.minUnit || 'words', hi = d.maxUnit || 'words';
-  const low = d.min !== '' && d.min != null, high = d.max !== '' && d.max != null;
-  if (lo === hi && low && high) return countLength(value, lo) + ' ' + lengthUnitLabel(lo) + ' · ' + d.min + '–' + d.max;
-  const parts = [];
-  if (low) parts.push(countLength(value, lo) + ' ' + lengthUnitLabel(lo) + ' · мин. ' + d.min);
-  if (high) parts.push(countLength(value, hi) + ' ' + lengthUnitLabel(hi) + ' · макс. ' + d.max);
-  return parts.join(' / ');
+  const unit = essayLengthUnit(d);
+  const count = countLength(value, unit) + ' ' + lengthUnitLabel(unit);
+  if (hasBound(d.min) && hasBound(d.max)) return count + ' · ' + d.min + '–' + d.max;
+  if (hasBound(d.min)) return count + ' · мин. ' + d.min;
+  if (hasBound(d.max)) return count + ' · макс. ' + d.max;
+  return count;
 }

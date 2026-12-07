@@ -6,7 +6,7 @@ export function checkCode(source,d){
   frame.sandbox='allow-scripts';frame.hidden=true;frame.srcdoc=runnerDocument;
   const cleanup=()=>{clearTimeout(timer);channel.port1.close();frame.remove()};
   const timer=setTimeout(()=>{cleanup();reject(Error('Среда исполнения не ответила.'))},5000+d.tests.length*(Number(d.timeout)+500));
-  channel.port1.onmessage=({data})=>{if(data.done){cleanup();resolve({rows,ratio:rows.reduce((s,r)=>s+(r.ok?r.weight:0),0)/d.tests.reduce((s,t)=>s+Number(t.weight),0)});return}
+  channel.port1.onmessage=({data})=>{if(data.done){cleanup();resolve({rows,ratio:Number(rows.length===d.tests.length&&rows.every(row=>row.ok))});return}
    const t=d.tests[data.index];if(!t)return;let ok=false;
    try{ok=!data.error&&JSON.stringify(canonical(JSON.parse(data.out)))===JSON.stringify(canonical(JSON.parse(t.key)))}catch{}
    rows.push({label:t.hidden?'Скрытый тест':t.label,ok,weight:t.weight,error:data.error||''});

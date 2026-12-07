@@ -1,11 +1,11 @@
 import {byId,manualOnly,optNames,keyList} from './question-catalog.mjs';
-import {words,orderedChoices,choiceOrder} from './question-model.mjs';
+import {words,orderedChoices,choiceOrder,assessmentCriteria} from './question-model.mjs';
 import {DIFFICULTIES} from './logic.mjs';
 import {
   esc as h, cloud, row as propertyRow, rows as propertyRows, heading, pgInput, pgChoice,
   criterionSummary, criterionDivider, resetButton, closeButton, panelHeader, pgOutcomeIcon, indicatorMarkup, glyph as kitGlyph
 } from './pg-kit.mjs';
-import {lengthOptions, lengthUnitLabel} from './text-length.mjs';
+import {lengthOptions, lengthUnitLabel, essayLengthUnit} from './text-length.mjs';
 export {h};
 export const act=(action,label,content,cls='',attrs='')=>'<button type="button" class="'+cls+'" data-b="'+action+'" aria-label="'+h(label)+'" title="'+h(label)+'" '+attrs+'>'+content+'</button>';
 export const glyph=(code)=>'<i class="kit-icon" aria-hidden="true">&#x'+code+';</i>';
@@ -37,7 +37,7 @@ function field(u, label, path, value, type='text', options = []) {
 const key=['Эталон','key'],name=['Название','label'], rows=['Строки','rows'],columns=['Столбцы','cols'];
 const choice=[name,['Переменная варианта','variable']];
 export const tables={
- single:[['Варианты','items',[...choice,['Баллы за выбор','chosen','number']]]],multi:[['Варианты','items',[...choice,['Если выбран, баллов','chosen','number'],['Иначе, баллов','otherwise','number'],['При ошибке','violation','select',['без нарушения','нарушение','критическое']]]]],
+ single:[['Варианты','items',choice]],multi:[['Варианты','items',choice]],
  calculated:[['Переменные','vars',[name,['От','min','number'],['До','max','number'],['Шаг','step','number']]]],
  matrix:[[...columns,[name]],[...rows,[name,['Верные столбцы','key','columnKeys']]]],
  match:[['Пары','pairs',[['Левая часть','label'],['Правая часть','key']]]],
@@ -46,8 +46,8 @@ export const tables={
  worddrop:[['Карточки и пропуски','gaps',[name,['Текст карточки','key']]]],
  point:[['Области ответа','zones',[]]],markers:[['Маркеры и зоны','zones',[]]],objects:[['Элементы и зоны','zones',[]]] ,
  table:[[...columns,[name]],[...rows,[name,['Значения через |','key'],['Номера полей ввода','editable']]]],
- steps:[['Шаги','steps',[['Задание','label'],['Тип ответа','kind','select',['выбор','текст','число','развёрнутый']],['Варианты через |','choices'],key,['Вес','weight','number']]]],
- code:[['Тесты','tests',[name,['Вход (JSON)','input','area'],['Результат (JSON)','key','area'],['Вес','weight','number'],['Скрытый тест','hidden','check']]]],
+ steps:[['Шаги','steps',[['Задание','label'],['Тип ответа','kind','select',['выбор','текст','число','развёрнутый']],['Варианты через |','choices'],key]]],
+ code:[['Тесты','tests',[name,['Вход (JSON)','input','area'],['Результат (JSON)','key','area'],['Скрытый тест','hidden','check']]]],
  algorithm:[['Блоки и переходы','nodes',[name,['Условие перехода','condition'],['Следующий блок / да','target','node'],['Иначе','alt','node']]]],
  tree:[['Узлы','nodes',[name,['Родитель','parent','node']]]],
  diagram:[['Узлы и связи','nodes',[name,['Следующий блок','target','node'],['Ученик вводит название','editLabel','check'],['Ученик задаёт переход','editTarget','check']]]],
@@ -55,7 +55,6 @@ export const tables={
 };
 const imageIds=['point','markers','objects','puzzle','sketch'];
 const props={
- essay:[['Шаблон ответа','template','area'],['Эталон','reference','area']],
  file:[['Форматы','formats'],['Количество файлов','count','number'],['Размер файла, МБ','mb','number']],
  audio:[['Источник','source','select',['запись или файл','только запись','только файл']],['Форматы','formats'],['Длительность, с','seconds','number'],['Размер файла, МБ','mb','number']],
  boolean:[['Эталон','truth','select',['верно','неверно']]],
@@ -63,7 +62,7 @@ const props={
  scale:[['Начало','min','number'],['Конец','max','number'],['Левая подпись','low'],['Правая подпись','high'],['Верно от','from','number'],['Верно до','to','number']],
  matrix:[['Несколько значений в строке','multiple','check']],
  match:[['Лишние ответы через |','extra'],['Повторять правые ответы','reuse','check']],
- gaps:[['Текст с пропусками','passage','area']],highlight:[['Текст','passage','area'],['Штраф за лишнее слово','penalty','number']],
+ gaps:[['Текст с пропусками','passage','area']],highlight:[['Текст','passage','area']],
  steps:[['Разрешить возврат к шагам','back','check']],formula:[['Переменные','variables'],['Область определения','domain'],['Эталон','reference']],
  code:[['Язык','language','select',['JavaScript']],['Шаблон кода','starter','area'],['Эталонный код','reference','area'],['Время на тест, мс','timeout','number']],
  order:[['Другой верный порядок через |','alternative','area']],algorithm:[['Старт','start','start'],['Разрешить циклы','allowCycles','check'],['Эталон','reference','area']],tree:[['Максимальная глубина','depth','number']],
@@ -114,13 +113,11 @@ function correctMarker(id,item){
  return `<label class="choice-key df-radio ${item.key?'is-on':''}"><input type="${type}" name="author-correct-option" ${attrs} aria-label="${h(label)}" ${item.key?'checked':''}><span class="df-radio__box" aria-hidden="true"></span></label>`;
 }
 
-function choiceDetails(id,c,u,path,item,i){
- const d=c.d;
- const extra=id==='single'
-  ?field(u,'Учитывать баллы варианта','d.weighted',d.weighted,'check')+(d.weighted?field(u,'Баллы за выбор',path+'.chosen',item.chosen,'number'):'')
-  :tables.multi[0][2].slice(2).map(s=>annotated(c,u,path,s)).join('');
- const moves=choiceOrder(d)==='manual'?'<div class="bk-move">'+act('row-up','Переместить выше','↑','',i===0?'disabled':'')+act('row-down','Переместить ниже','↓','',i===d.items.length-1?'disabled':'')+'</div>':'';
- return `<div class="choice-details" ${u.itemDetails?'':'hidden'}>${propertyRows(extra)}${moves}</div>`;
+function choiceMoves(d,u,i){
+ if(choiceOrder(d)!=='manual')return '';
+ const up=act('row-up','Переместить выше','↑','',i===0?'disabled':'');
+ const down=act('row-down','Переместить ниже','↓','',i===d.items.length-1?'disabled':'');
+ return '<div class="choice-details" '+(u.itemDetails?'':'hidden')+'><div class="bk-move">'+up+down+'</div></div>';
 }
 
 export function choiceOption(id,c,u,item,i){
@@ -133,8 +130,9 @@ export function choiceOption(id,c,u,item,i){
  }
  const name=input(path+'.label',item.label,'Название',{placeholder:'Название варианта'});
  const variable=input(path+'.variable',item.variable??'','Переменная варианта',{placeholder:'Переменная',suffixHtml:kitGlyph('e971','choice-var-icon')});
- const more=act('option-details','Параметры варианта',kitGlyph('eab4','btn__icon'),'btn btn--ghost btn--style-label btn--icon btn--size-m','aria-expanded="'+Boolean(u.itemDetails)+'"');
- return `<div class="choice-option is-editing bk-editor" data-choice-item="${h(item.id)}">${key}<div class="choice-name">${name}${more}</div><div class="choice-fields">${variable}${editControls()}</div>${choiceDetails(id,c,u,path,item,i)}</div>`;
+ const moves=choiceMoves(c.d,u,i);
+ const more=moves&&act('option-details','Параметры варианта',kitGlyph('eab4','btn__icon'),'btn btn--ghost btn--style-label btn--icon btn--size-m','aria-expanded="'+Boolean(u.itemDetails)+'"');
+ return `<div class="choice-option is-editing bk-editor" data-choice-item="${h(item.id)}">${key}<div class="choice-name">${name}${more}</div><div class="choice-fields">${variable}${editControls()}</div>${moves}</div>`;
 }
 
 function choiceSettings(id,c,u){
@@ -151,9 +149,9 @@ function choiceSettings(id,c,u){
 
 function group(id,c,u,[title,key,schema]){
  const arr=c.d[key],parts=arr.map((row,i)=>{
- const path='d.'+key+'.'+i,open=u.edit===path;let sub=key==='gaps'?' {'+row.id+'}':key==='vars'?' · '+row.min+'…'+row.max:key==='tests'?' · '+row.weight+' б.':key==='items'&&'key' in row&&row.key?' ✓':'';
+ const path='d.'+key+'.'+i,open=u.edit===path;let sub=key==='gaps'?' {'+row.id+'}':key==='vars'?' · '+row.min+'…'+row.max:key==='items'&&'key' in row&&row.key?' ✓':'';
  if(!open)return optionSummary(row,path,sub);
- let body=schema.filter(s=>!(id==='single'&&s[1]==='chosen'&&!c.d.weighted)&&!(id==='algorithm'&&s[1]==='alt'&&!row.condition)).map(s=>annotated(c,u,path,s)).join('');
+ let body=schema.filter(s=>!(id==='algorithm'&&s[1]==='alt'&&!row.condition)).map(s=>annotated(c,u,path,s)).join('');
  body=propertyRows(body);
  if(key==='zones')body+='<div class="bk-map bk-author-map" data-zone-edit="'+i+'" role="button" tabindex="0" aria-label="Задать центр области на плане"><img src="'+h(c.d.image)+'" alt=""><i style="left:'+Number(row.x)+'%;top:'+Number(row.y)+'%;width:'+2*Number(row.r)+'%;height:'+2*Number(row.r)+'%"></i></div>'+(id==='objects'?upload('Изображение элемента',path+'.image','image/*'):'');
  if(key==='gaps')body+=act('insert-gap','Вставить в текст','Вставить {'+h(row.id)+'} в текст','bk-link','data-id="'+h(row.id)+'"');
@@ -208,43 +206,40 @@ function outcomeEditor(u,k,i,byCriteria) {
 }
 
 function assessment(id,c,u) {
-  const checks=manualOnly.has(id)?['ручная']:['автоматическая','ручная'];
-  const header='<div class="checking-header">'+heading('Проверка')+select(u,'mode',c.mode,'Способ проверки',checks)+'</div>';
-  const manual=c.mode==='ручная', byCriteria=manual&&c.rubric==='по критериям';
-  let outcomes='';
-  if(c.score!=='без оценки') {
-    const rubric=manual?select(u,'rubric',c.rubric,'Оценка',['целостно','по критериям']):'';
-    const list=c.criteria.map((k,i)=>{
-      if((manual&&!byCriteria||!manual&&!c.partial)&&![0,100].includes(k.percent))return '';
-      const path='criteria.'+i;
-      return u.edit===path?outcomeEditor(u,k,i,byCriteria):criterionSummary(criterionIcon(k),k.name,k.percent,'data-b="row-open" data-loc="'+path+'" aria-label="Редактировать '+h(k.name)+'"');
-    }).join('');
-    const entry=byCriteria&&!c.criteria.some(k=>!k.name)?'<div class="criterion-head criterion-new">'+act('criterion-add','Добавить критерий','<span class="criterion-empty-icon" aria-hidden="true"></span>','outcome-color-trigger')+pgInput('newCriterion',{attr:'data-new-criterion',label:'Название нового критерия',placeholder:'Название критерия'})+'</div>':'';
-    outcomes='<section class="outcome-section '+(byCriteria?'criterion-section':'')+'"><div class="checking-header outcome-header"><span class="pe__label outcome-label">Оценка</span>'+rubric+'</div><div class="outcome-list">'+list+entry+'</div></section>';
-  }
-  let settings=field(u,'Результат','score',c.score,'select',['баллы','зачёт','без оценки']);
-  if(c.score==='зачёт') settings+=field(u,'Порог зачёта','threshold',c.threshold,'number');
-  const partialTypes=['multi','matrix','match','order','gaps','worddrop','highlight','markers','objects','puzzle','tree','diagram','table','steps','code','algorithm'];
-  if(!manual&&c.score!=='без оценки'&&partialTypes.includes(id)) settings+=field(u,'Частичное выполнение','partial',c.partial,'check');
-  return cloud(header+'<div class="pe__rows pg-rows checking-grid">'+difficultyRow(c,u)+'</div>'+outcomes+propertyRows(settings));
+  const manual=manualOnly.has(id)||c.mode==='ручная', byCriteria=manual&&c.rubric==='по критериям';
+  const method=manualOnly.has(id)
+    ? '<span class="points-editor preset-score"><span class="pg-readonly score-value">ручная</span></span>'
+    : select(u,'mode',c.mode,'Способ проверки',['автоматическая','ручная']);
+  const header='<div class="checking-header">'+heading('Проверка')+method+'</div>';
+  const rubric=manual?select(u,'rubric',c.rubric,'Оценка',['целостно','по критериям']):'';
+  const list=assessmentCriteria(id,c).map(k=>{
+    const i=c.criteria.indexOf(k),path='criteria.'+i;
+    return u.edit===path?outcomeEditor(u,k,i,byCriteria):criterionSummary(criterionIcon(k),k.name,k.percent,'data-b="row-open" data-loc="'+path+'" aria-label="Редактировать '+h(k.name)+'"');
+  }).join('');
+  const entry=byCriteria&&!c.criteria.some(k=>!k.name)?'<div class="criterion-head criterion-new">'+act('criterion-add','Добавить критерий','<span class="criterion-empty-icon" aria-hidden="true"></span>','outcome-color-trigger')+pgInput('newCriterion',{attr:'data-new-criterion',label:'Название нового критерия',placeholder:'Название критерия'})+'</div>':'';
+  const outcomes='<section class="outcome-section '+(byCriteria?'criterion-section':'')+'"><div class="checking-header outcome-header"><span class="pe__label outcome-label">Оценка</span>'+rubric+'</div><div class="outcome-list">'+list+entry+'</div></section>';
+  return cloud(header+'<div class="pe__rows pg-rows checking-grid">'+difficultyRow(c,u)+'</div>'+outcomes);
 }
 
-function lengthRow(c,u,key) {
-  const label=key==='min'?'Мин. длина':'Макс. длина', unitKey=key+'Unit',unit=c.d[unitKey]||'words';
-  const suffixHtml=select(u,'d.'+unitKey,unit,'Единица длины',lengthOptions(true),{triggerLabel:lengthUnitLabel(unit)});
-  return propertyRow(label,input('d.'+key,c.d[key],label,{inputmode:'numeric',width:112,suffixHtml,placeholder:'Не задано'}));
+function essaySettings(d,u) {
+  const min=input('d.min',d.min,'Минимальная длина',{inputmode:'numeric',width:48,placeholder:'от'});
+  const max=input('d.max',d.max,'Максимальная длина',{inputmode:'numeric',width:48,placeholder:'до'});
+  const unit=essayLengthUnit(d);
+  const choose=select(u,'d.lengthUnit',unit,'Единица длины',lengthOptions(true),{triggerLabel:lengthUnitLabel(unit)});
+  const range='<div class="essay-length-range">'+min+'<span aria-hidden="true">–</span>'+max+choose+'</div>';
+  return cloud(heading('Ответ')+propertyRows(propertyRow('Длина',range)),'answer-card');
 }
 
 function typeSettings(id,c,u) {
   if(id==='single'||id==='multi')return choiceSettings(id,c,u);
   let fields='', extras='';
-  if(id==='essay') fields=lengthRow(c,u,'min')+lengthRow(c,u,'max');
+  if(id==='essay')return essaySettings(c.d,u);
   for(const s of props[id]||[]) fields+=annotated(c,u,'d',s);
   if(imageIds.includes(id))extras+='<img class="bk-thumb" src="'+h(c.d.image)+'" alt="Исходное изображение">'+upload('Заменить изображение','d.image','image/*');
   if(id==='highlight')extras+='<div class="bk-tools">'+words(c.d).map((w,i)=>act('target',w,h(w),'bk-token '+(keyList(c.d.targets).includes(String(i+1))?'chosen':''),'data-i="'+(i+1)+'"')).join(' ')+'</div>';
   if(id==='calculated')extras+=act('generate','Сгенерировать другой вариант','Другой набор значений','bk-link');
   if(id==='code')extras+=act('test-reference','Проверить эталонный код','Проверить эталон','bk-link');
-  return (fields||extras?cloud((fields?propertyRows(fields):'')+extras):'')+(tables[id]||[]).map(t=>group(id,c,u,t)).join('');
+  return (fields||extras?cloud(heading('Ответ')+(fields?propertyRows(fields):'')+extras,'answer-card'):'')+(tables[id]||[]).map(t=>group(id,c,u,t)).join('');
 }
 
 const optionIcons={variable:'e971',materials:'e671',required:'eae0',comment:'e65d',attach:'e671',hint:'e64b',visible:'e9f1',validation:'e675'};
@@ -268,7 +263,8 @@ function footer(c,u) {
   const menu=u.opts?'<div class="pg-option-menu pg-main-menu ui-menu">'+closeButton('data-b="opt-menu"','Закрыть меню','close-button--external ui-menu__external-close menu-close')+'<div class="ui-menu__list">'+available.map(k=>act('toggle-opt',optNames[k],'<span class="ui-menu__choice-icon">'+glyph(optionIcons[k])+'</span><span class="item-name">'+h(optNames[k])+'</span>','ui-menu__item pg-option-item','data-key="'+k+'"')).join('')+'</div></div>':'';
   const chips=available.map(k=>act('toggle-opt',optNames[k],kitGlyph(optionIcons[k],'chips__icon')+'<span class="chips__caption">'+h(optNames[k])+'</span>','chips chips--optional','data-key="'+k+'" data-footer-option="'+k+'"')).join('');
   const more=act('opt-menu','Дополнительные свойства',kitGlyph('eab4','chips__icon'),'chips chips--optional chips--icon '+(u.opts?'is-hover':''),'aria-expanded="'+Boolean(u.opts)+'" hidden');
-  return '<div class="pg-bottom"><div class="footer-wrap"><div class="pe__chips pg-footer">'+chips+more+'</div>'+menu+'</div></div>';
+  const picker=available.includes('materials')?'<input type="file" data-upload="add-materials" multiple hidden>':'';
+  return picker+'<div class="pg-bottom"><div class="footer-wrap"><div class="pe__chips pg-footer">'+chips+more+'</div>'+menu+'</div></div>';
 }
 
 export function author(id,c,u={}) {

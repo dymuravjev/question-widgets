@@ -122,3 +122,7 @@
 .bank .choice-view .pe__rows{grid-template-columns:max-content minmax(0,1fr)}
 .bank .choice-list-head .order-trigger .btn__icon{font-size:20px}
 @media (hover:none){.bank .choice-delete{opacity:1}}
+
+.bank .pg .essay-length-range{display:flex;align-items:baseline;gap:6px;max-width:100%;color:var(--text-label_text-color)}
+.bank .pg .essay-length-range .input{min-width:0;flex:0 1 48px}
+.bank .pg .essay-length-range .mode-link{color:var(--text-label_text-color)}

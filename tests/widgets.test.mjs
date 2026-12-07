@@ -1,10 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {defaults, maximumDefaults, availableQuestionOptions, addQuestionOption, removeQuestionOption, answerOptionOrder, validateAnswer, evaluate} from '../logic.mjs';
-import {countLength, lengthOptions, essayCounter} from '../text-length.mjs';
-import {byId, makeConfig, visibleTypes} from '../question-catalog.mjs';
+import {countLength, lengthOptions, essayCounter, essayLengthUnit} from '../text-length.mjs';
+import {byId, makeConfig, visibleTypes, manualOnly} from '../question-catalog.mjs';
 import {grade, blank, demoAnswer} from '../question-model.mjs';
 import {author} from '../question-author.mjs';
+import {learner,reference} from '../question-learner.mjs';
 import {mountInlineAuthor} from '../inline-author.mjs';
 
 test('Два подключённых правила работают независимо, снятое возвращается в меню', () => {
@@ -41,12 +42,18 @@ test('Слова, символы, предложения и абзацы счи�
 });
 test('Ограничение объёма действует до передачи развёрнутого ответа на ручную проверку',()=>{
  const c=makeConfig('essay');
- Object.assign(c.d,{min:2,max:4,minUnit:'paragraphs',maxUnit:'words'});
+ Object.assign(c.d,{min:2,max:3,lengthUnit:'paragraphs'});
  const a=blank('essay',c);Object.assign(a,{value:'Один абзац',touched:true});
  assert.equal(grade('essay',c,a).status,'invalid');
  a.value='Один.\nДва.';assert.equal(grade('essay',c,a).status,'pending');
- assert.match(essayCounter(a.value,c.d),/^2 абз\..*2 слов/);
- a.value+=' Три четыре пять.';assert.equal(grade('essay',c,a).status,'invalid');
+ assert.equal(essayCounter(a.value,c.d),'2 абз. · 2–3');
+ a.value+='\nТри.\nЧетыре.';assert.equal(grade('essay',c,a).status,'invalid');
+ c.d.min='';assert.equal(essayCounter(a.value,c.d),'4 абз. · макс. 3');
+ c.d.max='';assert.equal(essayCounter(a.value,c.d),'4 абз.');
+ assert.equal(grade('essay',c,a).status,'pending');
+ Object.assign(c.d,{min:5,max:2});assert.equal(grade('essay',c,a).status,'config');
+ assert.equal(essayLengthUnit({min:1,minUnit:'sentences',maxUnit:'words'}),'sentences');
+ assert.equal(essayLengthUnit({min:'',minUnit:'sentences',maxUnit:'words'}),'words');
 });
 test('Общие панели всех типов используют эталонные компоненты при каждой заполненности',()=>{
  assert.equal(visibleTypes.length,7);
@@ -55,7 +62,6 @@ test('Общие панели всех типов используют этал�
  for(const id of ids)for(const level of ['first','typical','maximum']){
   const c=makeConfig(id,level),html=author(id,c,{choice:'difficulty'});
   for(const key of ['pe__head','pg-jump-content','combobox__menu','difficulty-menu-points','criterion-summary']) {
-   if(key==='criterion-summary'&&c.score==='без оценки')continue;
    assert.ok(html.includes(key),id+' / '+level+' / '+key);
   }
   assert.doesNotMatch(html,/<select\b|type="number"/);
@@ -128,4 +134,54 @@ test('Оба типа показывают команды в списке, пе�
   const group=id==='single'?'radiogroup':'group';assert.ok(html.includes('role="'+group+'" aria-label="Правильные варианты"'));
   assert.equal((html.match(/data-option-key=/g)||[]).length,c.d.items.length);
  }
+});
+
+test('Развернутый ответ содержит один диапазон без шаблона и эталона',()=>{
+ const c=makeConfig('essay');
+ Object.assign(c.d,{template:'Старый шаблон',reference:'Старый эталон'});
+ const html=author('essay',c),answer=demoAnswer('essay',c);
+ assert.match(html,/answer-card"><div class="pe__title group-heading"><span>Ответ/);
+ assert.equal((html.match(/data-choice="d.lengthUnit"/g)||[]).length,1);
+ assert.doesNotMatch(html,/data-choice="mode"|data-path="d\.(template|reference)"|Старый эталон/);
+ assert.match(html,/score-value">ручная</);
+ assert.doesNotMatch(learner('essay',c,answer,{view:'unanswered'}),/Старый шаблон|Старый эталон/);
+ assert.equal(reference('essay',c.d,answer),'');
+ c.rubric='по критериям';answer.review=50;assert.equal(grade('essay',c,answer).points,1);
+});
+
+test('Каждый новый тип исключает итог задания, автоматическая проверка даёт только два исхода',()=>{
+ for(const id of Object.keys(byId).filter(id=>!['number','text'].includes(id))){
+  const c=makeConfig(id);
+  Object.assign(c,{score:'зачёт',threshold:999,partial:true});
+  if(!manualOnly.has(id))c.mode='автоматическая';
+  const html=author(id,c);
+  assert.doesNotMatch(html,/data-choice="score"|data-path="threshold"|data-path="partial"/,id);
+  if(manualOnly.has(id)){assert.doesNotMatch(html,/data-choice="mode"/,id);continue}
+  assert.equal((html.match(/data-loc="criteria\./g)||[]).length,2,id);
+  assert.doesNotMatch(html,/Частично правильно/,id);
+  const a=demoAnswer(id,c);if(id==='code')a.testRatio=1;
+  assert.equal(grade(id,c,a).ratio,1,id);
+ }
+});
+
+test('Неполное совпадение даёт ноль даже со старыми весами, штрафами и настройками зачёта',()=>{
+ for(const id of ['single','multi','highlight','matrix','table','steps','order','code','scale']){
+  const c=makeConfig(id);Object.assign(c,{score:'без оценки',partial:true});const a=demoAnswer(id,c);
+  switch(id){
+   case 'single':c.d.weighted=true;c.d.items[1].chosen=1;a.sels=[c.d.items[1].id];break;
+   case 'multi':a.sels.pop();break;
+   case 'highlight':c.d.penalty=0;a.sels.push('8');break;
+   case 'matrix':a.map[c.d.rows[0].id]=['wrong'];break;
+   case 'table':a.map[Object.keys(a.map)[0]]='ошибка';break;
+   case 'steps':a.map[c.d.steps[0].id]='ошибка';break;
+   case 'order':a.order.reverse();break;
+   case 'code':a.testRatio=.99999999;break;
+   case 'scale':a.value=String(c.d.min);break;
+  }
+  const result=grade(id,c,a);
+  assert.equal(result.status,'graded',id);assert.equal(result.points,0,id);assert.match(result.message,/^Неправильно/,id);
+ }
+ const c=makeConfig('order','maximum');const a=demoAnswer('order',c);
+ a.order=c.d.alternative.split(' | ').map(label=>c.d.items.find(i=>i.label===label).id);
+ assert.equal(grade('order',c,a).ratio,1);
 });
