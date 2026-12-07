@@ -4,7 +4,7 @@ import {positionMenus, layoutChips, positionFooterMenus, reviewRow, refreshOutco
 import {essayCounter,hasEssayLimit} from './text-length.mjs';
 import {toolbarType, typePanel, restoreTypePanel, installTypeNavigation} from './type-navigation.mjs';
 import {visibilityFormula} from './logic.mjs';
-import {visibleTypes,sections,byId,makeConfig,difficulty,keyList,manualOnly,choiceCountLimits,singleChoice,optionChoice} from './question-catalog.mjs';
+import {visibleTypes,sections,byId,makeConfig,difficulty,keyList,manualOnly,choiceCountLimits,singleChoice,optionChoice,multipleChoice,fileLimitDefaults,truthButtons} from './question-catalog.mjs';
 import {assessmentCriteria,blank,grade,problem,demoAnswer,words,mediaAllowed,bounded,choiceOrder,orderedChoices,markChoiceCorrect} from './question-model.mjs';
 import {author,h,act,glyph,upload,choiceOption,criterionIcon,freshRow,putPath,getPath} from './question-author.mjs';
 import {learner,titleText,reference} from './question-learner.mjs';
@@ -44,7 +44,7 @@ export function mountBank(onLegacy,attachments){
   onPick:pickAnswer
  });
  function pickAnswer(key,checked){
-  a().sels=singleChoice(id)?[key]:checked?[...new Set([...a().sels,key])]:a().sels.filter(x=>x!==key);
+  a().sels=singleChoice(id,c().d)?[key]:checked?[...new Set([...a().sels,key])]:a().sels.filter(x=>x!==key);
   changed();
  }
  function syncInlineChoice(item,index){
@@ -72,16 +72,16 @@ export function mountBank(onLegacy,attachments){
  function openType(next,push=true){
   if(!Object.hasOwn(byId,next))next='number';
   closeTypeMenu();
-  if(session?.edit)cancelRow();clearTransient();dialog.open&&dialog.close();id=next;
+  if(session?.edit)cancelRow();clearTransient();dialog.open&&dialog.close();id=next==='multi'?'single':next;
   if(push){const url=new URL(location.href);url.searchParams.delete('catalog');url.searchParams.delete('type');history.pushState({...history.state,widgetType:next},'',url)}
   const old=legacy.has(id);original.hidden=!old;frame.hidden=old;
   if(old){onLegacy(id);return}
   const k=id+'-'+level;
-  if(!profiles.has(k)){const first=createQuestion(level);profiles.set(k,{items:[first],active:first})}
+  if(!profiles.has(k)){const first=createQuestion(level,next);profiles.set(k,{items:[first],active:first})}
   questions=profiles.get(k);session=questions.active;pg=true;view='unanswered';condition=true;render();
  }
- function createQuestion(example){
-  const config=makeConfig(id,example);
+ function createQuestion(example,sourceType=id){
+  const config=makeConfig(sourceType,example);
   return {config,saved:clone(config),answer:blank(id,config),edit:'',comment:false,deleted:false};
  }
  function activateQuestion(next){
@@ -128,8 +128,7 @@ export function mountBank(onLegacy,attachments){
   let content=h(ref);
   if(id==='puzzle')content='<img src="'+h(cfg.d.image)+'" alt="Собранный пазл">';
   if(id==='image-choice'){
-   const correct=cfg.d.items.find(item=>item.key);
-   content='<img class="reference-choice-picture" src="'+h(correct.image)+'" alt="'+h(correct.label)+'">'+content;
+   content=cfg.d.items.filter(item=>item.key).map(item=>'<div class="reference-choice"><img class="reference-choice-picture" src="'+h(item.image)+'" alt="'+h(item.label)+'"><span title="'+h(item.label)+'">'+h(item.label)+'</span></div>').join('');
   }
   if(content)result+='<div class="bk-reference"><small>Эталон</small>'+content+'</div>';
  }
@@ -140,7 +139,7 @@ export function mountBank(onLegacy,attachments){
  card='<article class="widget wg'+(decorating?' is-active':'')+'">'+handles+'<div class="wg__content widget-content"><h2 class="widget-title">'+(inlineAuthor.field('title') ?? ('<span class="question-label '+(!cfg.title?'question-placeholder':'')+'">'+h(titleText(id,cfg,ans)||'Текст вопроса')+'</span>'))+(cfg.opts.includes('required')?'<sup class="required-star">*</sup>':'')+(cfg.opts.includes('hint')?act('hint','Подсказка','ⓘ','hint-btn'):'')+'</h2>'+(showHint?'<div class="bk-muted">'+h(cfg.hint)+'</div>':'')+(inlineAuthor.field('description') ?? (cfg.description?'<div class="widget-description">'+h(cfg.description)+'</div>':''))+(cfg.opts.includes('materials')?cfg.materials.map(f=>'<a class="bk-material" href="'+h(f.url)+'" target="_blank" rel="noopener">'+h(f.name)+'</a>').join(''):'')+editor+
  '<div class="bk-extra">'+(!locked()&&cfg.opts.includes('comment')?act('comment','Комментировать',glyph('e65d'),'bk-link'):'')+(!locked()&&cfg.opts.includes('attach')?upload('Приложить файл','extras','*/*',true):'')+'</div>'+
  (cfg.opts.includes('comment')&&(ans.comment||session.comment)?'<textarea class="answer-comment" rows="2" placeholder="Комментарий" aria-label="Комментарий" data-comment '+(locked()?'readonly':'')+'>'+h(ans.comment)+'</textarea>':'')+(cfg.opts.includes('attach')?ans.attachments.map(f=>'<a class="bk-material" href="'+h(f.url)+'" target="_blank" rel="noopener">'+h(f.name)+'</a>').join(''):'')+result+'</div></article>'}
- const toolbar='<div class="widget-toolbar tb tb--style-info">'+button('close-pg','Свернуть настройки',glyph('e9a9'))+toolbarType(id)+button('settings','Настроить',glyph('e75d'))+button('delete','Удалить виджет',glyph('eb72'),'tb__btn--delete')+'</div>';
+ const toolbar='<div class="widget-toolbar tb tb--style-info">'+button('close-pg','Свернуть настройки',glyph('e9a9'))+toolbarType(id,multipleChoice(id,cfg.d))+button('settings','Настроить',glyph('e75d'))+button('delete','Удалить виджет',glyph('eb72'),'tb__btn--delete')+'</div>';
  const stack=questions.items.map((q,i)=>q===session?'<div>'+toolbar+card+'</div>':inactiveQuestion(q,i)).join('');
  $('.bk-preview').innerHTML='<div class="widget-size">'+(context==='assignment'?'<div class="test-context"><div class="context-top">Контрольная работа · Раздел 1</div><div class="context-name">Проверка знаний</div></div>':'')+'<div class="question-stack">'+stack+'</div></div>';
  if(locked())for(const el of $('.bk-preview').querySelectorAll('.bk-entry input,.bk-entry select,.bk-entry textarea,.bk-entry button'))if(!['step-prev','step-next'].includes(el.dataset.b))el.disabled=true;
@@ -197,13 +196,13 @@ export function mountBank(onLegacy,attachments){
   if(!item)return;
   const edited=getPath(c(),session.edit),inside=edited===item;
   // Changes made to the open row are reversible, including the previous single-choice key.
-  if(inside&&singleChoice(id)&&!keyUndo)keyUndo=new Map(d.items.filter(row=>row!==item).map(row=>[row.id,keyValues(row)]));
+  if(inside&&singleChoice(id,d)&&!keyUndo)keyUndo=new Map(d.items.filter(row=>row!==item).map(row=>[row.id,keyValues(row)]));
   const before=edited&&keyValues(edited);
   markChoiceCorrect(id,d,item.id,el.checked);
   if(!inside&&editCopy&&before){
-   if(singleChoice(id))keyUndo=null;
+   if(singleChoice(id,d))keyUndo=null;
    for(const name of ['key','chosen','otherwise'])if(before[name]!==edited[name])editCopy[name]=edited[name];
-   if(id==='multi')keyUndo?.delete(item.id);
+   if(multipleChoice(id,d))keyUndo?.delete(item.id);
   }
   error='';resetAfterDraftChange();render();
   $('.choice-list [data-option-key="'+CSS.escape(item.id)+'"]')?.focus({preventScroll:true});
@@ -214,6 +213,7 @@ export function mountBank(onLegacy,attachments){
  function resetAfterDraftChange(){
   if(optionChoice(id)){
    const active=new Set(c().d.items.map(item=>item.id));a().sels=a().sels.filter(key=>active.has(key));
+   if(singleChoice(id,c().d))a().sels=a().sels.slice(0,1);
    a().review=null;view='unanswered';feedback='';runId++;
   }else resetRuntime();
  }
@@ -234,7 +234,7 @@ export function mountBank(onLegacy,attachments){
  putPath(c(),path,value);
  if(path==='difficulty'&&value!=='свой балл')c().points=difficulty.indexOf(value)+1;
  if(path==='points'&&c().points!==difficulty.indexOf(c().difficulty)+1)c().difficulty='свой балл';
- error='';if(path!=='title'&&path!=='description')resetAfterDraftChange();
+ error='';if(path!=='title'&&path!=='description'&&!path.startsWith('d.labels.'))resetAfterDraftChange();
  return true;
  }
  function updateAnswer(el){
@@ -247,6 +247,12 @@ export function mountBank(onLegacy,attachments){
   if(el.hasAttribute('data-icon-search')){iconQuery=el.value;refreshIcons();return}
   if(el.dataset.path&&el.matches('input:not([type=checkbox]),textarea')){
    commitProp(el);left();
+   if(el.dataset.path.startsWith('d.labels.')){
+    const trigger=$('[data-choice="d.truth"]');
+    const label=truthButtons(c().d).find(([value])=>value===c().d.truth)[1];
+    trigger.querySelector('.btn__caption').textContent=label;
+    trigger.setAttribute('aria-label','Правильный ответ: '+label);
+   }
    if(el.tagName==='TEXTAREA')grow(el);
    const name=el.closest('.criterion-edit-title')?.querySelector('span');if(name)name.textContent=el.value||el.placeholder;
    const reset=$('.bk-settings .pe__reset');if(reset)reset.disabled=!dirty();
@@ -295,7 +301,7 @@ export function mountBank(onLegacy,attachments){
  async function loadFiles(el){
   const files=[...el.files],path=el.dataset.upload,cfg=c(),owner=session,answer=a(),currentId=id;if(!files.length)return;
   try{if(path==='answer'){
-   if(files.length+answer.files.length>cfg.d.count||files.some(f=>!mediaAllowed(f,cfg.d)))throw Error('Проверьте формат, размер и количество файлов.');
+   if((cfg.d.count!=null&&files.length+answer.files.length>cfg.d.count)||files.some(f=>!mediaAllowed(f,cfg.d)))throw Error('Проверьте формат, размер и количество файлов.');
    const incoming=[];
    for(const f of files){const url=tracked(f);if(['audio','video'].includes(currentId)){
     const duration=await new Promise((ok,no)=>{const m=document.createElement(currentId),timer=setTimeout(()=>no(Error('Не удалось прочитать длительность записи.')),6000);m.onloadedmetadata=()=>{clearTimeout(timer);ok(m.duration)};m.onerror=()=>{clearTimeout(timer);no(Error('Не удалось открыть запись.'))};m.src=url});
@@ -416,6 +422,27 @@ export function mountBank(onLegacy,attachments){
  case 'hint':showHint=!showHint;left();return;case 'comment':session.comment=!session.comment;left();$('.answer-comment')?.focus();return;
  case 'opt-menu':opts=!opts;right();return;case 'toggle-opt':{
  const k=el.dataset.key;
+ if(k==='multiple'){
+  const d=c().d;
+  collapse();
+  d.multiple=!multipleChoice(id,d);
+  if(!d.multiple){
+   const first=d.items.find(item=>item.key);
+   for(const item of d.items)item.key=item===first;
+   d.limitChoices=false;delete d.min;delete d.max;
+  }
+  opts=false;error='';resetAfterDraftChange();render();return;
+ }
+ if(k==='labels'){
+  const d=c().d;
+  if(d.labels)delete d.labels;else d.labels=['верно','неверно'];
+  error='';opts=false;render();if(d.labels)$('[data-path="d.labels.0"]')?.focus();return;
+ }
+ if(id==='file'&&Object.hasOwn(fileLimitDefaults,k)){
+  const d=c().d,adding=!Object.hasOwn(d,k);
+  if(adding)d[k]=fileLimitDefaults[k];else delete d[k];
+  opts=false;error='';resetAfterDraftChange();render();if(adding)$('[data-path="d.'+k+'"]')?.focus();return;
+ }
  if(k==='materials')c().materials=[];
  if(k==='choiceCount'){
   const d=c().d;d.limitChoices=!choiceCountLimits(d);d.min='';d.max='';

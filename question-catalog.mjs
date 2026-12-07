@@ -3,7 +3,7 @@ export const sections = ['Текст и файлы','Выбор и шкалы','
 const types = [
  ['number','Числовой ответ',5],['text','Простой текст',0],
  ['essay','Развернутый ответ',0],['file','Загрузка файла',0],
- ['single','Единичный выбор',1],['multi','Множественный выбор',1],['boolean','Верно / Неверно',1],
+ ['single','Выбор из списка',1],['multi','Множественный выбор',1],['boolean','Верно / Неверно',1],
  ['calculated','Вычисляемое',5],['audio','Аудиоответ',0],['video','Видеоответ',0],['scale','Оценочная шкала',1],
  ['matrix','Матрица ответов',1],['match','Соответствие',2],['order','Осмысленный порядок элементов',2],
  ['gaps','Заполнение пропусков в тексте',3],['highlight','Подсветка ошибки в тексте',3],['point','Выбор точки на изображении',4],
@@ -16,7 +16,7 @@ const types = [
 export const catalog = types.map(([id,name,section],index)=>({id,name,section,index:index+1}));
 export const byId = Object.fromEntries(catalog.map(t=>[t.id,t]));
 // «Делаем сразу» по ТЗ. Остальные виджеты доступны по прежним прямым ссылкам.
-const currentStageIds = new Set(['number', 'text', 'essay', 'file', 'single', 'multi', 'boolean', 'image-choice']);
+const currentStageIds = new Set(['number', 'text', 'essay', 'file', 'single', 'boolean', 'image-choice']);
 export const visibleTypes = catalog.filter(type => currentStageIds.has(type.id));
 export const manualOnly = new Set(['essay','file','audio','video','formula','sketch','canvas']);
 export const art = './question-media/plan.png';
@@ -26,8 +26,11 @@ const zones=()=>[{id:'i1',label:'Переговорная',x:27,y:28,r:15},{id:'
 const structure=()=>[{id:'i1',label:'Проект',parent:''},{id:'i2',label:'Аналитика',parent:'i1'},{id:'i3',label:'Отчёт',parent:'i2'}];
 const nodes=()=>[{id:'i1',label:'Принять заявку',target:'i2'},{id:'i2',label:'Проверить данные',target:'i3'},{id:'i3',label:'Передать в работу',target:''}];
 const gaps=()=>[{id:'i1',label:'Кто проверяет заявку',kind:'текст',key:'координатор',choices:'координатор | диспетчер'},{id:'i2',label:'Срок в днях',kind:'число',key:'2',choices:'1 | 2 | 3'}];
-export const singleChoice=id=>id==='single'||id==='image-choice';
-export const optionChoice=id=>singleChoice(id)||id==='multi';
+export const optionChoice=id=>['single','multi','image-choice'].includes(id);
+export const multipleChoice=(id,d)=>optionChoice(id)&&(d.multiple??(id==='multi'));
+export const singleChoice=(id,d)=>optionChoice(id)&&!multipleChoice(id,d);
+export const truthButtons=d=>['верно','неверно'].map((value,index)=>[value,d.labels?.[index]?.trim()||value]);
+export const fileLimitDefaults={formats:'*',count:1,mb:10};
 
 const example={
  'image-choice':['На каком изображении показан монитор?',{shuffle:false,items:[
@@ -37,7 +40,7 @@ const example={
  ]}],
 
  essay:['Как вы передадите смену коллеге?',{min:3,max:200,lengthUnit:'words'}],
- file:['Приложите отчёт о передаче смены',{formats:'*',count:2,mb:10}],
+ file:['Приложите отчёт о передаче смены',{}],
  audio:['Запишите сообщение о передаче смены иностранному коллеге',{formats:'audio/*',count:1,mb:25,seconds:90,source:'запись или файл'}],
  video:['Покажите на видео, где на плане находится переговорная',{formats:'video/*',count:1,mb:50,seconds:90,source:'запись или файл'}],
  single:['Что нужно сделать сначала при получении заявки?',{items:choices(),weighted:false,presentation:'список',shuffle:false}],
@@ -66,7 +69,7 @@ const example={
  diagram:['Дополните схему обработки заявки',{nodes:nodes().map((n,i)=>({...n,editLabel:i===1,editTarget:i===0}))}],
  branch:['Выберите действия при поступлении заявки',{start:'n1',nodes:[{id:'n1',label:'Данные в заявке неполные. Что делать?',options:[{label:'Запросить уточнение',next:'n2',points:1},{label:'Передать дальше',next:'n3',points:0}]},{id:'n2',label:'Данные получены. Следующий шаг?',options:[{label:'Назначить исполнителя',next:'',points:1},{label:'Оставить без ответа',next:'',points:0}]},{id:'n3',label:'Исполнитель вернул заявку. Что делать?',options:[{label:'Уточнить данные и назначить исполнителя',next:'',points:1},{label:'Закрыть заявку',next:'',points:0}]}]}]
 };
-export const optNames={choiceCount:'Лимит',length:'Длина ответа',variable:'Переменная',materials:'Материалы',required:'Заполнять обязательно',hint:'Всплывающая подсказка',visible:'Видимость',validation:'Валидация',comment:'Можно комментировать',attach:'Можно приложить файл'};
+export const optNames={multiple:'Множественный выбор',labels:'Текст кнопок',formats:'Форматы',count:'Количество файлов',mb:'Размер файла, МБ',choiceCount:'Лимит',length:'Длина ответа',variable:'Переменная',materials:'Материалы',required:'Заполнять обязательно',hint:'Всплывающая подсказка',visible:'Видимость',validation:'Валидация',comment:'Можно комментировать',attach:'Можно приложить файл'};
 export function choicePresentation(value){
  return value==='кнопки'||value==='карточки'?'кнопки':'список';
 }
@@ -82,6 +85,8 @@ export function makeConfig(id,level='typical'){
   mode:manual?'ручная':'автоматическая',difficulty:'легко',points:2, rubric:'целостно',
   criteria:[{endpoint:'correct',name:'Правильно',percent:100,condition:'Все требования выполнены.',color:'#0b9e31'},{name:'Частично правильно',percent:50,condition:'Ответ выполнен частично.',color:'#eeba55'},{endpoint:'incorrect',name:'Неправильно',percent:0,condition:'Ответ не соответствует требованиям.',color:'#da261c'}],
   opts:level==='maximum'?['required','comment','attach','hint','materials']:[],hint:'Проверьте ответ перед отправкой.',variable:'answer',visibleWhen:'condition',validation:'value > 0',validationMessage:'Ответ не соответствует условию.',materials:level==='maximum'?[{name:'Памятка по передаче смены',url:'./question-media/handover.txt'}]:[]};
+ if(optionChoice(id))config.d.multiple=id==='multi';
+ if(id==='file'&&level==='maximum')Object.assign(config.d,fileLimitDefaults,{count:2});
  if(id==='multi'){
   config.d.limitChoices=level==='maximum';
   if(!config.d.limitChoices){config.d.min='';config.d.max=''}

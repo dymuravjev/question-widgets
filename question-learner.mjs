@@ -1,6 +1,6 @@
 import {essayCounter,hasEssayLimit} from './text-length.mjs';
 import {h,act,upload} from './question-author.mjs';
-import {splitList,keyList,choicePresentation} from './question-catalog.mjs';
+import {splitList,keyList,choicePresentation,truthButtons} from './question-catalog.mjs';
 import {generate,shuffled,orderedChoices,words,cells} from './question-model.mjs';
 export const sel=(label,path,value,opts)=>'<select aria-label="'+h(label)+'" data-ans="'+h(path)+'"><option value="">Выберите</option>'+opts.map(o=>{const [v,s]=Array.isArray(o)?o:[o,o];return '<option value="'+h(v)+'" '+(String(value)===String(v)?'selected':'')+'>'+h(s)+'</option>'}).join('')+'</select>';
 const input=(label,path,value,placeholder='Ответ',type='text')=>'<input type="text" '+(type==='number'?'inputmode="decimal" ':'')+'data-ans="'+h(path)+'" value="'+h(value)+'" placeholder="'+h(placeholder)+'" aria-label="'+h(label)+'">';
@@ -41,10 +41,11 @@ export function learner(id,c,a,u){
  }else if(['file','audio','video'].includes(id)){
  body=listFile(a.files,id);
  if(!lock){
-  const formats=keyList(d.formats).includes('*')?'':d.formats;
-  const picker=id==='file'||d.source!=='только запись'?upload('Выбрать файл','answer',formats,d.count>1):'';
+  const formats=!d.formats||keyList(d.formats).includes('*')?'':d.formats;
+  const picker=id==='file'||d.source!=='только запись'?upload('Выбрать файл','answer',formats,d.count==null||d.count>1):'';
   const record=id!=='file'&&d.source!=='только файл'?act('record',u.recording?'Остановить запись':'Начать запись',u.recording?'■ Остановить':'● Записать','bk-link'):'';
-  body+='<div class="bk-tools">'+picker+record+'</div>'+txt((formats||'Любой формат')+' · до '+d.mb+' МБ'+(d.seconds?' · до '+d.seconds+' с':''));
+  const limits=id==='file'?[formats,d.count?'Файлов до '+d.count:'',d.mb?'до '+d.mb+' МБ':''].filter(Boolean).join(' · '):(formats||'Любой формат')+' · до '+d.mb+' МБ'+(d.seconds?' · до '+d.seconds+' с':'');
+  body+='<div class="bk-tools">'+picker+record+'</div>'+(limits?txt(limits):'');
  }
  }else if(id==='single'||id==='multi'){
  const items=orderedChoices(d,a.seed);
@@ -52,7 +53,7 @@ export function learner(id,c,a,u){
  }else if(id==='image-choice'){
   const items=orderedChoices(d,a.seed);
   body='<div class="image-choice-grid" role="group" aria-label="Варианты ответа">'+items.map(item=>act('pick-answer',item.label,'<img src="'+h(item.image)+'" alt=""><span>'+h(item.label)+'</span>','image-choice-button','data-id="'+h(item.id)+'" aria-pressed="'+a.sels.includes(item.id)+'"'+(lock?' disabled':''))).join('')+'</div>';
- }else if(id==='boolean'||id==='scale'){const values=id==='boolean'?['верно','неверно']:Array.from({length:Math.max(0,Math.min(21,d.max-d.min+1))},(_,i)=>String(Number(d.min)+i));body='<div class="bk-tools">'+values.map(v=>act('value',v,h(v),'bk-token '+(a.value===v?'chosen':''),'data-value="'+h(v)+'" aria-pressed="'+(a.value===v)+'"')).join('')+'</div>'+(id==='scale'?'<div class="bk-pair bk-muted">'+h(d.low)+'<span>'+h(d.high)+'</span></div>':'');
+ }else if(id==='boolean'||id==='scale'){const values=id==='boolean'?truthButtons(d):Array.from({length:Math.max(0,Math.min(21,d.max-d.min+1))},(_,i)=>{const v=String(Number(d.min)+i);return [v,v]});body='<div class="bk-tools">'+values.map(([v,label])=>act('value',label,h(label),'bk-token '+(a.value===v?'chosen':''),'data-value="'+h(v)+'" aria-pressed="'+(a.value===v)+'"')).join('')+'</div>'+(id==='scale'?'<div class="bk-pair bk-muted">'+h(d.low)+'<span>'+h(d.high)+'</span></div>':'');
  }else if(id==='calculated'){body='<div class="bk-inline">'+input('Числовой ответ','value',a.value,'Введите число','number')+txt(d.unit)+'</div>';
  }else if(id==='matrix'||id==='table'){
  const cellMap=new Map(id==='table'?cells(d).map(x=>[x.id,x]):[]);
@@ -102,7 +103,7 @@ export function reference(id,d,a){
  if(d.reference)return d.reference;
  const names=(rows,key)=>rows.map(r=>r[key]).join(' · ');
  switch(id){
- case 'image-choice':case 'single':case 'multi':return names(d.items.filter(r=>r.key),'label');case 'boolean':return d.truth;
+ case 'image-choice':case 'single':case 'multi':return names(d.items.filter(r=>r.key),'label');case 'boolean':return truthButtons(d).find(([value])=>value===d.truth)?.[1]||'';
  case 'scale':return d.from+'–'+d.to;case 'calculated':return a.value+' '+d.unit;
  case 'matrix':return d.rows.map(r=>r.label+' → '+d.cols.filter(c=>keyList(r.key).includes(c.id)).map(c=>c.label).join(', ')).join('\n');
  case 'match':return d.pairs.map(p=>p.label+' → '+p.key).join('\n');

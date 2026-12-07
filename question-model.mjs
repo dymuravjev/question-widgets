@@ -2,7 +2,7 @@ import {numberIssue} from './bank-numbers.mjs';
 import {parseNumber} from './logic.mjs';
 import {lengthError,essayLengthUnit,hasEssayLimit} from './text-length.mjs';
 import {validationFormula,visibilityFormula} from './logic.mjs';
-import {byId,manualOnly,choiceCountLimits,singleChoice,norm,splitList,keyList} from './question-catalog.mjs';
+import {byId,manualOnly,choiceCountLimits,singleChoice,multipleChoice,truthButtons,norm,splitList,keyList} from './question-catalog.mjs';
 export const bounded=(n,lo,hi)=>Math.max(lo,Math.min(hi,n));
 export const cells=d=>d.rows.flatMap(row=>d.cols.map((col,i)=>({id:row.id+'.'+col.id,editable:keyList(row.editable).includes(String(i+1)),key:String(row.key).split('|')[i]?.trim()??''})));
 export const words=d=>d.passage.trim().split(/\s+/).filter(Boolean);
@@ -38,7 +38,7 @@ export function orderedChoices(d, seed) {
 export function markChoiceCorrect(type,d,id,checked) {
  const item=d.items.find(option=>option.id===id);
  if(!item||item.key===checked)return;
- if(singleChoice(type)){
+ if(singleChoice(type,d)){
   if(!checked)return;
   for(const row of d.items)row.key=row===item;
  }else item.key=checked;
@@ -93,12 +93,17 @@ export function problem(id,c){
  if(activeCriteria.some(k=>!k.name.trim()||!between(k.percent,0,100)))return 'Проверьте названия критериев и проценты.';
  for(const key of ['items','cols','rows','pairs','gaps','nodes','zones','steps','tests','vars'])if(d[key]&&(!d[key].length||d[key].some(x=>!String(x.label??'').trim())))return 'Заполните названия всех элементов.';
  if(d.items&&d.items.length<2)return 'Добавьте минимум два варианта.';
- if(singleChoice(id)&&d.items.filter(x=>x.key).length!==1||id==='multi'&&!d.items.some(x=>x.key))return 'Отметьте верные варианты.';
- if(id==='multi'){
+ if(singleChoice(id,d)&&d.items.filter(x=>x.key).length!==1||multipleChoice(id,d)&&!d.items.some(x=>x.key))return 'Отметьте верные варианты.';
+ if(multipleChoice(id,d)){
   const limits=choiceCountLimits(d);
   if(limits&&(limits.min>limits.max||!between(d.items.filter(x=>x.key).length,limits.min,limits.max)))return 'Проверьте ограничения количества ответов и правильные варианты.';
  }
- if(['file','audio','video'].includes(id)&&(!between(d.count,1,20)||!(d.mb>0)||('seconds' in d&&!(d.seconds>0))||!d.formats.trim()))return 'Проверьте форматы и ограничения файла.';
+ if(['audio','video'].includes(id)&&(!between(d.count,1,20)||!(d.mb>0)||('seconds' in d&&!(d.seconds>0))||!d.formats.trim()))return 'Проверьте форматы и ограничения файла.';
+ if(id==='file'&&'formats' in d&&!keyList(d.formats).length)return 'Укажите хотя бы один формат файла.';
+ if(id==='boolean'&&d.labels){
+  const [[,yes],[,no]]=truthButtons(d);
+  if(d.labels.some(label=>!label.trim())||yes===no)return 'Введите две разные непустые подписи кнопок.';
+ }
  if(id==='essay'&&hasEssayLimit(d)&&([d.min,d.max].some(n=>n!==''&&n!=null&&(!Number.isSafeInteger(Number(n))||Number(n)<0))||(finite(d.min)&&finite(d.max)&&Number(d.min)>Number(d.max))))return 'Проверьте ограничения объёма.';
  if(id==='image-choice'&&d.items.some(item=>!item.image))return 'Добавьте изображение к каждому варианту.';
  if(id==='scale'&&(!Number.isInteger(d.min)||!Number.isInteger(d.max)||d.min>=d.max||d.max-d.min>20||!between(d.from,d.min,d.max)||!between(d.to,d.from,d.max)))return 'Проверьте границы шкалы и принимаемый диапазон.';
@@ -127,8 +132,7 @@ export function problem(id,c){
 export function demoAnswer(id,c,seed=1){
  const a=blank(id,c,seed),d=c.d;a.touched=true;
  switch(id){
- case 'image-choice':case 'single':a.sels=[d.items.find(i=>i.key).id];break;
- case 'multi':a.sels=d.items.filter(i=>i.key).map(i=>i.id);break;
+ case 'image-choice':case 'single':case 'multi':a.sels=d.items.filter(i=>i.key).map(i=>i.id);break;
  case 'boolean':a.value=d.truth;break;case 'scale':a.value=String(d.from);break;
  case 'calculated':a.value=String(arithmetic(d.expression,generate(d,seed)));break;
  case 'essay':a.value='Перечислю открытые заявки, сроки и ответственных.';break;
@@ -197,7 +201,7 @@ export function grade(id,c,a){
  if(id==='calculated'&&parseNumber(a.value)===null)return {status:'invalid',message:'Введите число.'};
  const numericRows=id==='steps'?d.steps:id==='gaps'?d.gaps:[];
  if(numericRows.some(row=>row.kind==='число'&&parseNumber(a.map[row.id])===null))return {status:'invalid',message:'Заполните числовой ответ.'};
- if(id==='multi'){
+ if(multipleChoice(id,d)){
   const limits=choiceCountLimits(d);
   if(limits&&!between(a.sels.length,limits.min,limits.max))return {status:'invalid',message:'Выберите от '+limits.min+' до '+limits.max+' вариантов.'};
  }
@@ -215,7 +219,7 @@ export function grade(id,c,a){
  return {status:'graded',ratio,points,message:(label||'Проверено')+' · '+String(points).replace('.',',')+' из '+String(c.points).replace('.',',')+' баллов'};
 }
 export function mediaAllowed(file,d){
- const patterns=d.formats.split(',').map(p=>p.trim().toLowerCase());const mime=(file.type||'').toLowerCase();
- return file.size<=d.mb*1024*1024&&patterns.some(p=>p==='*'||p.startsWith('.')&&file.name.toLowerCase().endsWith(p)||p.endsWith('/*')&&mime.startsWith(p.slice(0,-1))||p===mime);
+ const patterns=keyList(d.formats??'*').map(p=>p.toLowerCase());const mime=(file.type||'').toLowerCase();
+ return (d.mb==null||file.size<=d.mb*1024*1024)&&patterns.some(p=>p==='*'||p.startsWith('.')&&file.name.toLowerCase().endsWith(p)||p.endsWith('/*')&&mime.startsWith(p.slice(0,-1))||p===mime);
 }
 

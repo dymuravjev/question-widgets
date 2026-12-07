@@ -218,7 +218,7 @@
 .bank .question-add:hover { background: var(--wg-accent-hover); }
 
 .bank .image-choice-grid, .bank .widget .ia-choices.image-choice-grid {
- display:grid;grid-template-columns:repeat(auto-fit,minmax(min(126px,100%),1fr));gap:8px;align-items:start;justify-items:stretch;
+ display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;align-items:start;justify-items:stretch;
 }
 .bank .widget .image-choice-row {
  display:grid;grid-template-columns:minmax(0,1fr) 22px;gap:4px;min-width:0;padding:0;
@@ -234,7 +234,7 @@
 .bank .image-choice-row .ia-pill {margin-left:4px;grid-column:1;align-self:center}
 .bank .image-choice-row .ia-remove {grid-column:2}
 .bank .image-choice-row .image-replace {
- position:absolute;right:4px;top:4px;padding:2px 6px;border-radius:4px;background:var(--cloud);font-size:12px;opacity:0;
+ position:absolute;right:4px;top:4px;max-width:calc(100% - 8px);box-sizing:border-box;padding:2px 6px;border-radius:4px;background:var(--cloud);font-size:12px;opacity:0;
 }
 .bank .image-choice-row:is(:hover,:focus-within) .image-replace {opacity:1}
 @media (hover:none){.bank .image-choice-row .image-replace{opacity:1}}
@@ -244,3 +244,12 @@
 .bank .choice-add.image-add {justify-content:center;text-decoration:none}
 .bank .image-choice-grid + .bk-upload {align-self:flex-start;margin-top:8px}
 .bank .bk-reference .reference-choice-picture {width:120px;height:80px;object-fit:contain}
+
+.bank .image-choice-button {grid-template-columns:minmax(0,1fr)}
+.bank .image-choice-button > span, .bank .choice-label, .bank [data-choice-label],
+.bank .reference-choice > span {
+ display:block; min-width:0; max-width:100%; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;
+}
+.bank .choice-thumbnail {flex:none}
+.bank .widget .ia-pill > input.ia-edit:not(:focus) {text-overflow:ellipsis}
+.bank .reference-choice {min-width:0}

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {defaults, maximumDefaults, availableQuestionOptions, addQuestionOption, removeQuestionOption, answerOptionOrder, validateAnswer, evaluate} from '../logic.mjs';
 import {countLength, lengthOptions, essayCounter, essayLengthUnit} from '../text-length.mjs';
 import {byId, makeConfig, visibleTypes, manualOnly} from '../question-catalog.mjs';
-import {grade, blank, demoAnswer} from '../question-model.mjs';
+import {grade, blank, demoAnswer, mediaAllowed, markChoiceCorrect} from '../question-model.mjs';
 import {author,criterionIcon} from '../question-author.mjs';
 import {numberRule,numberIssue,acceptsDraft,validNumber} from '../bank-numbers.mjs';
 import {learner,reference} from '../question-learner.mjs';
@@ -57,7 +57,7 @@ test('Ограничение объёма действует до передач
  assert.equal(essayLengthUnit({min:'',minUnit:'sentences',maxUnit:'words'}),'words');
 });
 test('Общие панели всех типов используют эталонные компоненты при каждой заполненности',()=>{
- assert.deepEqual(visibleTypes.map(t=>t.id),['number','text','essay','file','single','multi','boolean','image-choice']);
+ assert.deepEqual(visibleTypes.map(t=>t.id),['number','text','essay','file','single','boolean','image-choice']);
  const ids=Object.keys(byId).filter(id=>!['text','number'].includes(id));
  assert.equal(ids.length,30);
  for(const id of ids)for(const level of ['first','typical','maximum']){
@@ -340,4 +340,48 @@ test('Выбор изображения оценивается по ID неза�
  assert.equal(grade('image-choice',c,a).ratio,0);
  a.sels=[c.d.items[0].id];assert.equal(grade('image-choice',c,a).ratio,1);
  delete c.d.items[0].image;assert.equal(grade('image-choice',c,a).status,'config');
+});
+
+test('Файл без ограничений принимает любые форматы и размеры, а правила включаются по одному',()=>{
+ const c=makeConfig('file'),a=blank('file',c),file={name:'фото.PNG',type:'image/png',size:2*1024*1024};
+ const render=()=>author('file',c);
+ for(const key of ['formats','mb','count']){
+  assert.ok(render().includes('data-footer-option="'+key+'"'));
+  assert.ok(!render().includes('data-path="d.'+key+'"'));
+ }
+ assert.ok(mediaAllowed(file,c.d));
+ c.d.formats='.txt';assert.ok(!mediaAllowed(file,c.d));
+ c.d.formats='.png';assert.ok(mediaAllowed(file,c.d));
+ c.d.mb=1;assert.ok(!mediaAllowed(file,c.d));
+ delete c.d.formats;assert.ok(!mediaAllowed(file,c.d));
+ delete c.d.mb;c.d.count=1;
+ assert.ok(mediaAllowed(file,c.d));
+ assert.doesNotMatch(learner('file',c,a,{view:'unanswered'}),/type="file"[^>]+multiple/);
+ delete c.d.count;
+ assert.match(learner('file',c,a,{view:'unanswered'}),/type="file"[^>]+multiple/);
+});
+
+test('Список и изображения переключают ключи, проверку и редактор лимита вместе',()=>{
+ for(const id of ['single','image-choice']){
+  const c=makeConfig(id);c.d.multiple=true;
+  const items=c.d.items;for(const item of items)item.key=false;
+  for(const item of [items[0],items[2]])markChoiceCorrect(id,c.d,item.id,true);
+  const a=demoAnswer(id,c);assert.deepEqual(a.sels,[items[0].id,items[2].id]);
+  assert.match(author(id,c),/data-footer-option="choiceCount"/);
+  assert.equal(grade(id,c,a).ratio,1);
+  a.sels.pop();assert.equal(grade(id,c,a).ratio,0);
+  c.d.limitChoices=true;c.d.min=2;
+  assert.equal(grade(id,c,a).status,'invalid');
+ }
+});
+
+test('Произвольные подписи логического вопроса применяются к обеим кнопкам и эталону',()=>{
+ const c=makeConfig('boolean');c.d.truth='неверно';
+ const a=demoAnswer('boolean',c);
+ c.d.labels=['Действует','Истёк'];
+ assert.equal(reference('boolean',c.d,a),'Истёк');
+ assert.match(learner('boolean',c,a,{view:'unanswered'}),/aria-label="Истёк"[^>]+data-value="неверно"/);
+ assert.equal(grade('boolean',c,a).ratio,1);
+ c.d.labels=['да','да'];assert.equal(grade('boolean',c,a).status,'config');
+ delete c.d.labels;assert.equal(reference('boolean',c.d,a),'неверно');
 });

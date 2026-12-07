@@ -25,7 +25,7 @@ export function mountInlineAuthor(root, { read, onEdit = () => {}, onPick }) {
   }
 
   function pill(value, attribute, placeholder, label) {
-    return `<span class="ia-pill"><span class="ia-mirror" aria-hidden="true">${h(value || placeholder)}</span><input type="text" class="ia-edit" ${attribute} aria-label="${h(label)}" placeholder="${h(placeholder)}" value="${h(value)}" autocomplete="off"></span>`;
+    return `<span class="ia-pill"><span class="ia-mirror" aria-hidden="true">${h(value || placeholder)}</span><input type="text" class="ia-edit" ${attribute} aria-label="${h(label)}" title="${h(value||placeholder)}" placeholder="${h(placeholder)}" value="${h(value)}" autocomplete="off"></span>`;
   }
 
   function choiceRow(state, item) {
@@ -69,6 +69,7 @@ export function mountInlineAuthor(root, { read, onEdit = () => {}, onPick }) {
   }
 
   function sizeField(el) {
+    if (el.hasAttribute('data-ia-item')) el.title=el.value||el.placeholder;
     const mirror = el.previousElementSibling;
     if (mirror?.classList.contains('ia-mirror')) {
       mirror.textContent = (el.value || el.placeholder) + (el.tagName === 'TEXTAREA' ? ' ' : '');
@@ -170,10 +171,10 @@ export function mountInlineAuthor(root, { read, onEdit = () => {}, onPick }) {
     const button = event.target.closest?.('[data-ia-pick]');
     const state = active();
     if (!button || !hasChoices(state) || !onPick) return;
-    const picked = singleChoice(state.type) || button.getAttribute('aria-pressed') !== 'true';
+    const picked = singleChoice(state.type,state.draft.d) || button.getAttribute('aria-pressed') !== 'true';
     onPick(button.dataset.iaPick, picked);
     for (const other of root.querySelectorAll('[data-ia-pick]')) {
-      if (singleChoice(state.type) || other === button) other.setAttribute('aria-pressed', String(other === button && picked));
+      if (singleChoice(state.type,state.draft.d) || other === button) other.setAttribute('aria-pressed', String(other === button && picked));
     }
   });
 

@@ -1,4 +1,4 @@
-import {byId,manualOnly,optNames,keyList,choiceCountLimits,choicePresentation,optionChoice,singleChoice} from './question-catalog.mjs';
+import {byId,manualOnly,optNames,keyList,choiceCountLimits,choicePresentation,optionChoice,singleChoice,multipleChoice,truthButtons,fileLimitDefaults} from './question-catalog.mjs';
 import {words,orderedChoices,choiceOrder,assessmentCriteria} from './question-model.mjs';
 import {DIFFICULTIES} from './logic.mjs';
 import {
@@ -53,7 +53,6 @@ export const tables={
 };
 const imageIds=['point','markers','objects','puzzle','sketch'];
 const props={
- file:[['Форматы','formats'],['Количество файлов','count','number'],['Размер файла, МБ','mb','number']],
  audio:[['Источник','source','select',['запись или файл','только запись','только файл']],['Форматы','formats'],['Длительность, с','seconds','number'],['Размер файла, МБ','mb','number']],
  calculated:[['Формула','expression'],['Допуск ±','tolerance','number'],['ед. изм.','unit']],
  scale:[['Начало','min','number'],['Конец','max','number'],['Левая подпись','low'],['Правая подпись','high'],['Верно от','from','number'],['Верно до','to','number']],
@@ -103,8 +102,8 @@ export function optionSummary(row,path,sub='') {
 const orderModes=[['manual','В заданном порядке'],['asc','По алфавиту А–Я'],['desc','По алфавиту Я–А'],['shuffle','Перемешивать варианты']];
 const viewModes=['список','кнопки'];
 
-function correctMarker(id,item){
- const single=singleChoice(id),type=single?'radio':'checkbox',label='Правильный ответ: '+(item.label||'Новый вариант');
+function correctMarker(id,d,item){
+ const single=singleChoice(id,d),type=single?'radio':'checkbox',label='Правильный ответ: '+(item.label||'Новый вариант');
  const attrs='data-option-key="'+h(item.id)+'"';
  if(!single)return '<span class="choice-key">'+checkbox(label,attrs,item.key)+'</span>';
  return `<label class="choice-key df-radio ${item.key?'is-on':''}"><input type="${type}" name="author-correct-option" ${attrs} aria-label="${h(label)}" ${item.key?'checked':''}><span class="df-radio__box" aria-hidden="true"></span></label>`;
@@ -112,7 +111,7 @@ function correctMarker(id,item){
 
 export function choiceOption(id,c,u,item,i){
  const path='d.items.'+i,open=u.edit===path, label=item.label||'Новый вариант';
- const key=correctMarker(id,item);
+ const key=correctMarker(id,c.d,item);
  if(!open){
   const caption=id==='image-choice'?'<img class="choice-thumbnail" src="'+h(item.image)+'" alt=""><span data-choice-label>'+h(label)+'</span>':h(label);
   const title=act('row-open',label,caption,'choice-label','data-loc="'+path+'"');
@@ -128,22 +127,22 @@ export function choiceOption(id,c,u,item,i){
 }
 
 function choiceSettings(id,c,u){
- const d=c.d,add=id==='image-choice'?upload('Добавить изображения','image-options','image/*',true,'choice-add image-add'):act('row-add','Добавить вариант',kitGlyph('e95d','btn__icon'),'btn btn--ghost btn--icon btn--size-m choice-add','data-key="items"');
+ const d=c.d,add=id==='image-choice'?upload('Добавить изображения','image-options','image/*',true,'btn btn--ghost btn--icon btn--size-m choice-add image-add'):act('row-add','Добавить вариант',kitGlyph('e95d','btn__icon'),'btn btn--ghost btn--icon btn--size-m choice-add','data-key="items"');
  const order=select(u,'choiceOrder',choiceOrder(d),'Порядок вариантов',orderModes,{triggerIcon:'e909',active:choiceOrder(d)!=='manual'});
  const header='<div class="choice-list-head">'+heading('Варианты')+add+order+'</div>';
  const indices=new Map(d.items.map((item,i)=>[item,i]));
  const items=orderedChoices(d).map(item=>choiceOption(id,c,u,item,indices.get(item))).join('');
- const group='<div class="choice-list" role="'+(singleChoice(id)?'radiogroup':'group')+'" aria-label="Правильные варианты">'+items+'</div>';
- if(id==='image-choice')return cloud(header+group,'choice-settings');
- const view=field(u,'Вид','d.presentation',choicePresentation(d.presentation),'select',viewModes);
+ const group='<div class="choice-list" role="'+(singleChoice(id,d)?'radiogroup':'group')+'" aria-label="Правильные варианты">'+items+'</div>';
+ const mode=multipleChoice(id,d)?'<div class="pg-present-option"><span>'+optNames.multiple+'</span>'+removeOption('multiple')+'</div>':'';
+ const view=id==='image-choice'?'':field(u,'Вид','d.presentation',choicePresentation(d.presentation),'select',viewModes);
  let limits='';
- if(id==='multi'&&choiceCountLimits(d)){
+ if(multipleChoice(id,d)&&choiceCountLimits(d)){
   const min=input('d.min',d.min,'Минимум ответов',{inputmode:'numeric',width:48,placeholder:'от'});
   const max=input('d.max',d.max,'Максимум ответов',{inputmode:'numeric',width:48,placeholder:'до'});
   const range='<div class="choice-count-range">'+min+'<span aria-hidden="true">–</span>'+max+'</div>';
   limits=propertyRow('Количество ответов',range+removeOption('choiceCount'));
  }
- return cloud(header+group,'choice-settings')+cloud(propertyRows(view+limits),'choice-view');
+ return cloud(header+group,'choice-settings')+(view||mode||limits?cloud(mode+propertyRows(view+limits),'choice-view'):'');
 }
 
 function group(id,c,u,[title,key,schema]){
@@ -239,11 +238,20 @@ function essaySettings(d,u) {
 function typeSettings(id,c,u) {
   if(optionChoice(id))return choiceSettings(id,c,u);
   if(id==='boolean'){
-   const truth=select(u,'d.truth',c.d.truth,'Правильный ответ',['верно','неверно']);
-   return cloud('<div class="checking-header">'+heading('Правильный ответ')+truth+'</div>','answer-card');
+   const truth=select(u,'d.truth',c.d.truth,'Правильный ответ',truthButtons(c.d));
+   const labels=c.d.labels?cloud(heading(optNames.labels,removeOption('labels'))+propertyRows(
+    field(u,'Верно','d.labels.0',c.d.labels[0])+field(u,'Неверно','d.labels.1',c.d.labels[1]))):'';
+   return cloud('<div class="checking-header">'+heading('Правильный ответ')+truth+'</div>','answer-card')+labels;
   }
   let fields='', extras='';
   if(id==='essay')return hasEssayLimit(c.d)?essaySettings(c.d,u):'';
+  if(id==='file'){
+   const fields=Object.keys(fileLimitDefaults).filter(k=>Object.hasOwn(c.d,k)).map(k=>{
+    const opts=k==='formats'?{}:{inputmode:k==='count'?'numeric':'decimal',width:88};
+    return propertyRow(optNames[k],input('d.'+k,c.d[k],optNames[k],opts)+removeOption(k));
+   });
+   return fields.length?cloud(heading('Ответ')+propertyRows(fields.join('')),'answer-card'):'';
+  }
   for(const s of props[id]||[]) fields+=annotated(c,u,'d',s);
   if(imageIds.includes(id))extras+='<img class="bk-thumb" src="'+h(c.d.image)+'" alt="Исходное изображение">'+upload('Заменить изображение','d.image','image/*');
   if(id==='highlight')extras+='<div class="bk-tools">'+words(c.d).map((w,i)=>act('target',w,h(w),'bk-token '+(keyList(c.d.targets).includes(String(i+1))?'chosen':''),'data-i="'+(i+1)+'"')).join(' ')+'</div>';
@@ -252,7 +260,7 @@ function typeSettings(id,c,u) {
   return (fields||extras?cloud(heading('Ответ')+(fields?propertyRows(fields):'')+extras,'answer-card'):'')+(tables[id]||[]).map(t=>group(id,c,u,t)).join('');
 }
 
-const optionIcons={variable:'e971',materials:'e671',required:'eae0',comment:'e65d',attach:'e671',hint:'e64b',visible:'e9f1',validation:'e675',length:'eac2',choiceCount:'eac2'};
+const optionIcons={multiple:'eab0',labels:'ec12',formats:'ec31',count:'eac2',mb:'eac2',variable:'e971',materials:'e671',required:'eae0',comment:'e65d',attach:'e671',hint:'e64b',visible:'e9f1',validation:'e675',length:'eac2',choiceCount:'eac2'};
 function extraOptions(c,u) {
   const flags=['required','comment','attach'].filter(k=>c.opts.includes(k)).map(k=>'<div class="pg-present-option"><span>'+h(optNames[k])+'</span>'+removeOption(k)+'</div>').join('');
   let result=flags?cloud(flags,'answer-card'):'';
@@ -268,9 +276,11 @@ function extraOptions(c,u) {
 }
 
 function footer(id,c,u) {
-  const available=Object.keys(optionIcons).filter(k=>!['length','choiceCount'].includes(k)&&!c.opts.includes(k));
+  const available=['variable','materials','required',...(singleChoice(id,c.d)?['multiple']:[]),'comment','attach','hint','visible','validation'].filter(k=>!c.opts.includes(k));
+  if(id==='boolean'&&!c.d.labels)available.push('labels');
+  if(id==='file')available.push(...Object.keys(fileLimitDefaults).filter(k=>!Object.hasOwn(c.d,k)));
   if(id==='essay'&&!hasEssayLimit(c.d))available.push('length');
-  if(id==='multi'&&!choiceCountLimits(c.d))available.push('choiceCount');
+  if(multipleChoice(id,c.d)&&!choiceCountLimits(c.d))available.push('choiceCount');
   if(!available.length)return '';
   const item=k=>{
     const materials=k==='materials',open=materials&&u.materialPlace==='nested';

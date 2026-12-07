@@ -1,5 +1,7 @@
 import {isNumericDraft,parseNumber} from './logic.mjs';
 
+import {multipleChoice} from './question-catalog.mjs';
+
 const integer = (min = 0,max = Number.MAX_SAFE_INTEGER) => ({format:'integer',min,max});
 const decimal = (min = -Infinity,max = Infinity) => ({format:'decimal',min,max});
 const positive = {...decimal(0),positive:true};
@@ -15,7 +17,7 @@ export function numberRule(id,path,d){
  if(!key){
   if(['min','max','from','to'].includes(group)){
    if(id==='essay')return d.limitLength===false?null:{...integer(),optional:true};
-   if(id==='multi')return d.limitChoices===false?null:{...integer(group==='max'?1:0,d.items.length),optional:true};
+   if(multipleChoice(id,d))return d.limitChoices===false?null:{...integer(group==='max'?1:0,d.items.length),optional:true};
    if(id==='scale')return integer(-Number.MAX_SAFE_INTEGER);
   }
   return shared[group]||null;
