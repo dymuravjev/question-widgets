@@ -1,6 +1,6 @@
-import {choicePresentation} from './question-catalog.mjs';
+import {choicePresentation,optionChoice,singleChoice} from './question-catalog.mjs';
 import {orderedChoices} from './question-model.mjs';
-import { freshRow, h } from './question-author.mjs';
+import { freshRow, h, upload } from './question-author.mjs';
 
 const labels = { title: 'Вопрос', description: 'Описание' };
 
@@ -14,7 +14,7 @@ export function mountInlineAuthor(root, { read, onEdit = () => {}, onPick }) {
     const state = read();
     return state?.enabled && state.draft ? state : null;
   };
-  const hasChoices = state => state && (state.type === 'single' || state.type === 'multi');
+  const hasChoices = state => state && optionChoice(state.type);
 
   function field(key) {
     const state = active();
@@ -34,6 +34,10 @@ export function mountInlineAuthor(root, { read, onEdit = () => {}, onPick }) {
     const label = h(item.label || 'Вариант');
     const picker = `<button type="button" class="ia-answer" data-ia-pick="${h(id)}" aria-label="${label}" aria-pressed="${selected}"></button>`;
     const remove = `<button type="button" class="ia-remove" data-b="drop-choice" data-id="${h(id)}" aria-label="Удалить вариант ${label}"><span class="kit-icon" aria-hidden="true">&#xeb72;</span></button>`;
+    if(state.type==='image-choice'){
+      const picture=`<button type="button" class="image-choice-button" data-ia-pick="${h(id)}" aria-label="${label}" aria-pressed="${selected}"><img src="${h(item.image)}" alt=""></button>`;
+      return `<div class="ia-row image-choice-row">${picture}${pill(item.label,`data-ia-item="${h(id)}"`,'Подпись','Подпись изображения')}${remove}${upload('Заменить','image-option:'+id,'image/*',false,'image-replace')}</div>`;
+    }
     return `<div class="ia-row">${picker}${pill(item.label, `data-ia-item="${h(id)}"`, 'Вариант', 'Текст варианта')}${remove}</div>`;
   }
 
@@ -43,6 +47,10 @@ export function mountInlineAuthor(root, { read, onEdit = () => {}, onPick }) {
     const d = state.draft.d;
     const items = orderedChoices(d, state.seed);
     const rows = items.map(item => choiceRow(state, item)).join('');
+    if(state.type==='image-choice'){
+      const add=upload('Добавить изображения','image-options','image/*',true);
+      return `<div class="ia-choices image-choice-grid" role="group" aria-label="Варианты ответа">${rows}</div>${add}`;
+    }
     const next = pill(pending.get(state.draft) || '', 'data-ia-new', 'Добавить вариант', 'Добавить вариант');
     return `<div class="ia-choices${choicePresentation(d.presentation) === 'кнопки' ? ' ia-buttons' : ''}" role="group"  aria-label="Варианты ответа">${rows}<div class="ia-row ia-new">${next}</div></div>`;
   }
@@ -162,10 +170,10 @@ export function mountInlineAuthor(root, { read, onEdit = () => {}, onPick }) {
     const button = event.target.closest?.('[data-ia-pick]');
     const state = active();
     if (!button || !hasChoices(state) || !onPick) return;
-    const picked = state.type === 'single' || button.getAttribute('aria-pressed') !== 'true';
+    const picked = singleChoice(state.type) || button.getAttribute('aria-pressed') !== 'true';
     onPick(button.dataset.iaPick, picked);
     for (const other of root.querySelectorAll('[data-ia-pick]')) {
-      if (state.type === 'single' || other === button) other.setAttribute('aria-pressed', String(other === button && picked));
+      if (singleChoice(state.type) || other === button) other.setAttribute('aria-pressed', String(other === button && picked));
     }
   });
 

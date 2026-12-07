@@ -2,7 +2,7 @@ import {numberIssue} from './bank-numbers.mjs';
 import {parseNumber} from './logic.mjs';
 import {lengthError,essayLengthUnit,hasEssayLimit} from './text-length.mjs';
 import {validationFormula,visibilityFormula} from './logic.mjs';
-import {byId,manualOnly,choiceCountLimits,norm,splitList,keyList} from './question-catalog.mjs';
+import {byId,manualOnly,choiceCountLimits,singleChoice,norm,splitList,keyList} from './question-catalog.mjs';
 export const bounded=(n,lo,hi)=>Math.max(lo,Math.min(hi,n));
 export const cells=d=>d.rows.flatMap(row=>d.cols.map((col,i)=>({id:row.id+'.'+col.id,editable:keyList(row.editable).includes(String(i+1)),key:String(row.key).split('|')[i]?.trim()??''})));
 export const words=d=>d.passage.trim().split(/\s+/).filter(Boolean);
@@ -38,7 +38,7 @@ export function orderedChoices(d, seed) {
 export function markChoiceCorrect(type,d,id,checked) {
  const item=d.items.find(option=>option.id===id);
  if(!item||item.key===checked)return;
- if(type==='single'){
+ if(singleChoice(type)){
   if(!checked)return;
   for(const row of d.items)row.key=row===item;
  }else item.key=checked;
@@ -93,13 +93,14 @@ export function problem(id,c){
  if(activeCriteria.some(k=>!k.name.trim()||!between(k.percent,0,100)))return 'Проверьте названия критериев и проценты.';
  for(const key of ['items','cols','rows','pairs','gaps','nodes','zones','steps','tests','vars'])if(d[key]&&(!d[key].length||d[key].some(x=>!String(x.label??'').trim())))return 'Заполните названия всех элементов.';
  if(d.items&&d.items.length<2)return 'Добавьте минимум два варианта.';
- if(id==='single'&&d.items.filter(x=>x.key).length!==1||id==='multi'&&!d.items.some(x=>x.key))return 'Отметьте верные варианты.';
+ if(singleChoice(id)&&d.items.filter(x=>x.key).length!==1||id==='multi'&&!d.items.some(x=>x.key))return 'Отметьте верные варианты.';
  if(id==='multi'){
   const limits=choiceCountLimits(d);
   if(limits&&(limits.min>limits.max||!between(d.items.filter(x=>x.key).length,limits.min,limits.max)))return 'Проверьте ограничения количества ответов и правильные варианты.';
  }
  if(['file','audio','video'].includes(id)&&(!between(d.count,1,20)||!(d.mb>0)||('seconds' in d&&!(d.seconds>0))||!d.formats.trim()))return 'Проверьте форматы и ограничения файла.';
  if(id==='essay'&&hasEssayLimit(d)&&([d.min,d.max].some(n=>n!==''&&n!=null&&(!Number.isSafeInteger(Number(n))||Number(n)<0))||(finite(d.min)&&finite(d.max)&&Number(d.min)>Number(d.max))))return 'Проверьте ограничения объёма.';
+ if(id==='image-choice'&&d.items.some(item=>!item.image))return 'Добавьте изображение к каждому варианту.';
  if(id==='scale'&&(!Number.isInteger(d.min)||!Number.isInteger(d.max)||d.min>=d.max||d.max-d.min>20||!between(d.from,d.min,d.max)||!between(d.to,d.from,d.max)))return 'Проверьте границы шкалы и принимаемый диапазон.';
  if(id==='calculated'){if(d.vars.some(v=>!/^\w+$/.test(v.label)||!(/^[a-zA-Z_]/.test(v.label))||!(v.step>0)||!finite(v.min)||!finite(v.max)||v.min>v.max)||new Set(d.vars.map(v=>v.label)).size!==d.vars.length||!(d.tolerance>=0))return 'Проверьте имена и диапазоны переменных.';
  try{arithmetic(d.expression,generate(d));}catch(e){return e.message}}
@@ -126,7 +127,7 @@ export function problem(id,c){
 export function demoAnswer(id,c,seed=1){
  const a=blank(id,c,seed),d=c.d;a.touched=true;
  switch(id){
- case 'single':a.sels=[d.items.find(i=>i.key).id];break;
+ case 'image-choice':case 'single':a.sels=[d.items.find(i=>i.key).id];break;
  case 'multi':a.sels=d.items.filter(i=>i.key).map(i=>i.id);break;
  case 'boolean':a.value=d.truth;break;case 'scale':a.value=String(d.from);break;
  case 'calculated':a.value=String(arithmetic(d.expression,generate(d,seed)));break;
@@ -155,7 +156,7 @@ export function demoAnswer(id,c,seed=1){
 export function fractions(id,d,a){
  const bool=val=>val?1:0, eq=(p,q)=>norm(p)===norm(q), numeric=(p,q)=>String(p??'').trim()!==''&&Number(String(p).replace(',','.'))===Number(q);
  switch(id){
- case 'single':case 'multi':return [bool(equal([...a.sels].sort(),d.items.filter(i=>i.key).map(i=>i.id).sort()))];
+ case 'image-choice':case 'single':case 'multi':return [bool(equal([...a.sels].sort(),d.items.filter(i=>i.key).map(i=>i.id).sort()))];
  case 'boolean':return [bool(a.value===d.truth)];case 'scale':return [bool(between(a.value,d.from,d.to))];
  case 'calculated':return [bool(a.value.trim()!==''&&Math.abs(Number(a.value.replace(',','.'))-arithmetic(d.expression,generate(d,a.seed)))<=Number(d.tolerance)+1e-9)];
  case 'matrix':return d.rows.map(r=>bool(selectedKeys(r.key)===[...(a.map[r.id]||[])].sort().join(',')));
@@ -181,7 +182,7 @@ export function incomplete(id,d,a){
  if(['essay','formula','code','calculated','boolean','scale'].includes(id))return !a.value.trim();
  if(['file','audio','video'].includes(id))return !a.files.length;
  if(['sketch','canvas'].includes(id))return !a.drawing.length;
- if(['single','multi','highlight'].includes(id))return !a.sels.length;
+ if(['single','multi','image-choice','highlight'].includes(id))return !a.sels.length;
 
  if(id==='branch'){const last=a.route.at(-1);return !last||!!d.nodes.find(n=>n.id===last.id)?.options[last.i]?.next}
  if(['puzzle','order'].includes(id))return !a.touched;

@@ -208,7 +208,39 @@
   background: var(--wg-accent);
   color: #fff;
   font-size: 12px;
-  line-height: 20px;
+  justify-content: center;
+  line-height: 1;
 }
-.bank .question-add > span { font-size: 17px; }
+.bank .question-add .kit-icon { --kit-icon-size:12px; }
+.bank .question-add > span { line-height:16px; }
+.toolbar-type[data-type-trigger="boolean"] .question-type-icon.type-glyph { font-size:16px; }
+.toolbar-type[data-type-trigger="boolean"] .tb__caption { line-height:20px; }
 .bank .question-add:hover { background: var(--wg-accent-hover); }
+
+.bank .image-choice-grid, .bank .widget .ia-choices.image-choice-grid {
+ display:grid;grid-template-columns:repeat(auto-fit,minmax(min(126px,100%),1fr));gap:8px;align-items:start;justify-items:stretch;
+}
+.bank .widget .image-choice-row {
+ display:grid;grid-template-columns:minmax(0,1fr) 22px;gap:4px;min-width:0;padding:0;
+}
+.bank .image-choice-button {
+ display:grid;align-content:start;justify-items:center;gap:4px;width:100%;min-width:0;
+ padding:6px;border:1px solid var(--border-unaccented_border-color);border-radius:8px;background:var(--cloud);
+}
+.bank .image-choice-row .image-choice-button {grid-column:1/-1}
+.bank .image-choice-button img {width:100%;height:90px;object-fit:contain}
+.bank .image-choice-button:hover {border-color:#a8c8ed}
+.bank .image-choice-button[aria-pressed=true] {border-color:var(--link);background:#edf5fd}
+.bank .image-choice-row .ia-pill {margin-left:4px;grid-column:1;align-self:center}
+.bank .image-choice-row .ia-remove {grid-column:2}
+.bank .image-choice-row .image-replace {
+ position:absolute;right:4px;top:4px;padding:2px 6px;border-radius:4px;background:var(--cloud);font-size:12px;opacity:0;
+}
+.bank .image-choice-row:is(:hover,:focus-within) .image-replace {opacity:1}
+@media (hover:none){.bank .image-choice-row .image-replace{opacity:1}}
+.bank .choice-label:has(.choice-thumbnail), .bank .choice-picture-edit {display:flex;align-items:center;gap:6px}
+.bank .choice-picture-edit {grid-column:2/-1}
+.bank .choice-thumbnail {width:24px;height:24px;object-fit:contain}
+.bank .choice-add.image-add {justify-content:center;text-decoration:none}
+.bank .image-choice-grid + .bk-upload {align-self:flex-start;margin-top:8px}
+.bank .bk-reference .reference-choice-picture {width:120px;height:80px;object-fit:contain}

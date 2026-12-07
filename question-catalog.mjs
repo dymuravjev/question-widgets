@@ -10,12 +10,13 @@ const types = [
  ['table','Заполнение таблицы',1],['steps','Многошаговый вопрос',6],['formula','Ввод формулы',5],['code','Ввод программного кода',5],
  ['algorithm','Построение алгоритма',2],['tree','Построение структуры (иерархии)',2],['worddrop','Перетаскивание элемента в текст',3],
  ['markers','Перетаскивание маркеров на изображение',4],['objects','Перетаскивание элементов на изображение',4],['puzzle','Пазл',4],
- ['sketch','Дополнение рисунка (свободное рисование)',4],['canvas','Рисование на холсте',4],['diagram','Дополнение схемы',2],['branch','Ветвящийся сценарий',6]
+ ['sketch','Дополнение рисунка (свободное рисование)',4],['canvas','Рисование на холсте',4],['diagram','Дополнение схемы',2],['branch','Ветвящийся сценарий',6],
+ ['image-choice','Выбор изображения',4]
 ];
 export const catalog = types.map(([id,name,section],index)=>({id,name,section,index:index+1}));
 export const byId = Object.fromEntries(catalog.map(t=>[t.id,t]));
 // «Делаем сразу» по ТЗ. Остальные виджеты доступны по прежним прямым ссылкам.
-const currentStageIds = new Set(['number', 'text', 'essay', 'file', 'single', 'multi', 'boolean']);
+const currentStageIds = new Set(['number', 'text', 'essay', 'file', 'single', 'multi', 'boolean', 'image-choice']);
 export const visibleTypes = catalog.filter(type => currentStageIds.has(type.id));
 export const manualOnly = new Set(['essay','file','audio','video','formula','sketch','canvas']);
 export const art = './question-media/plan.png';
@@ -25,7 +26,16 @@ const zones=()=>[{id:'i1',label:'Переговорная',x:27,y:28,r:15},{id:'
 const structure=()=>[{id:'i1',label:'Проект',parent:''},{id:'i2',label:'Аналитика',parent:'i1'},{id:'i3',label:'Отчёт',parent:'i2'}];
 const nodes=()=>[{id:'i1',label:'Принять заявку',target:'i2'},{id:'i2',label:'Проверить данные',target:'i3'},{id:'i3',label:'Передать в работу',target:''}];
 const gaps=()=>[{id:'i1',label:'Кто проверяет заявку',kind:'текст',key:'координатор',choices:'координатор | диспетчер'},{id:'i2',label:'Срок в днях',kind:'число',key:'2',choices:'1 | 2 | 3'}];
+export const singleChoice=id=>id==='single'||id==='image-choice';
+export const optionChoice=id=>singleChoice(id)||id==='multi';
+
 const example={
+ 'image-choice':['На каком изображении показан монитор?',{shuffle:false,items:[
+  {id:'i1',label:'Шкаф',image:'./question-media/cabinet.png',key:false},
+  {id:'i2',label:'Монитор',image:'./question-media/screen.png',key:true},
+  {id:'i3',label:'План помещения',image:'./question-media/plan.png',key:false}
+ ]}],
+
  essay:['Как вы передадите смену коллеге?',{min:3,max:200,lengthUnit:'words'}],
  file:['Приложите отчёт о передаче смены',{formats:'*',count:2,mb:10}],
  audio:['Запишите сообщение о передаче смены иностранному коллеге',{formats:'audio/*',count:1,mb:25,seconds:90,source:'запись или файл'}],
@@ -81,6 +91,7 @@ export function makeConfig(id,level='typical'){
   if(!config.d.limitLength){config.d.min='';config.d.max=''}
  }
  if(level==='first'){
+  if(id==='image-choice')config.d.items=[];
   if(id==='single')config.d.items=config.d.items.slice(0,1);
   config.difficulty='очень легко';config.points=1;
   for(const key of ['reference','passage','extra','template'])if(key in config.d)config.d[key]='';

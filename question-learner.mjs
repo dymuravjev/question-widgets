@@ -49,6 +49,9 @@ export function learner(id,c,a,u){
  }else if(id==='single'||id==='multi'){
  const items=orderedChoices(d,a.seed);
  body=choiceButtons(items,a,d.presentation,lock);
+ }else if(id==='image-choice'){
+  const items=orderedChoices(d,a.seed);
+  body='<div class="image-choice-grid" role="group" aria-label="Варианты ответа">'+items.map(item=>act('pick-answer',item.label,'<img src="'+h(item.image)+'" alt=""><span>'+h(item.label)+'</span>','image-choice-button','data-id="'+h(item.id)+'" aria-pressed="'+a.sels.includes(item.id)+'"'+(lock?' disabled':''))).join('')+'</div>';
  }else if(id==='boolean'||id==='scale'){const values=id==='boolean'?['верно','неверно']:Array.from({length:Math.max(0,Math.min(21,d.max-d.min+1))},(_,i)=>String(Number(d.min)+i));body='<div class="bk-tools">'+values.map(v=>act('value',v,h(v),'bk-token '+(a.value===v?'chosen':''),'data-value="'+h(v)+'" aria-pressed="'+(a.value===v)+'"')).join('')+'</div>'+(id==='scale'?'<div class="bk-pair bk-muted">'+h(d.low)+'<span>'+h(d.high)+'</span></div>':'');
  }else if(id==='calculated'){body='<div class="bk-inline">'+input('Числовой ответ','value',a.value,'Введите число','number')+txt(d.unit)+'</div>';
  }else if(id==='matrix'||id==='table'){
@@ -99,7 +102,7 @@ export function reference(id,d,a){
  if(d.reference)return d.reference;
  const names=(rows,key)=>rows.map(r=>r[key]).join(' · ');
  switch(id){
- case 'single':case 'multi':return names(d.items.filter(r=>r.key),'label');case 'boolean':return d.truth;
+ case 'image-choice':case 'single':case 'multi':return names(d.items.filter(r=>r.key),'label');case 'boolean':return d.truth;
  case 'scale':return d.from+'–'+d.to;case 'calculated':return a.value+' '+d.unit;
  case 'matrix':return d.rows.map(r=>r.label+' → '+d.cols.filter(c=>keyList(r.key).includes(c.id)).map(c=>c.label).join(', ')).join('\n');
  case 'match':return d.pairs.map(p=>p.label+' → '+p.key).join('\n');

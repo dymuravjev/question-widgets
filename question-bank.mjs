@@ -4,7 +4,7 @@ import {positionMenus, layoutChips, positionFooterMenus, reviewRow, refreshOutco
 import {essayCounter,hasEssayLimit} from './text-length.mjs';
 import {toolbarType, typePanel, restoreTypePanel, installTypeNavigation} from './type-navigation.mjs';
 import {visibilityFormula} from './logic.mjs';
-import {visibleTypes,sections,byId,makeConfig,difficulty,keyList,manualOnly,choiceCountLimits} from './question-catalog.mjs';
+import {visibleTypes,sections,byId,makeConfig,difficulty,keyList,manualOnly,choiceCountLimits,singleChoice,optionChoice} from './question-catalog.mjs';
 import {assessmentCriteria,blank,grade,problem,demoAnswer,words,mediaAllowed,bounded,choiceOrder,orderedChoices,markChoiceCorrect} from './question-model.mjs';
 import {author,h,act,glyph,upload,choiceOption,criterionIcon,freshRow,putPath,getPath} from './question-author.mjs';
 import {learner,titleText,reference} from './question-learner.mjs';
@@ -44,7 +44,7 @@ export function mountBank(onLegacy,attachments){
   onPick:pickAnswer
  });
  function pickAnswer(key,checked){
-  a().sels=id==='single'?[key]:checked?[...new Set([...a().sels,key])]:a().sels.filter(x=>x!==key);
+  a().sels=singleChoice(id)?[key]:checked?[...new Set([...a().sels,key])]:a().sels.filter(x=>x!==key);
   changed();
  }
  function syncInlineChoice(item,index){
@@ -58,7 +58,7 @@ export function mountBank(onLegacy,attachments){
   }else{
    const label=item.label||'Новый вариант';
    const trigger=row.querySelector('[data-b="row-open"]'),remove=row.querySelector('[data-b="drop-choice"]');
-   if(trigger){trigger.textContent=label;trigger.title=label;trigger.setAttribute('aria-label',label)}
+   if(trigger){(trigger.querySelector('[data-choice-label]')||trigger).textContent=label;trigger.title=label;trigger.setAttribute('aria-label',label)}
    if(remove){remove.title='Удалить вариант '+label;remove.setAttribute('aria-label',remove.title)}
    row.querySelector('[data-option-key]').setAttribute('aria-label','Правильный ответ: '+label);
   }
@@ -123,11 +123,20 @@ export function mountBank(onLegacy,attachments){
   const criteria=cfg.rubric==='по критериям',items=assessmentCriteria(id,cfg);
   review='<div class="review-criteria" role="radiogroup" aria-label="Результат проверки">'+items.map(item=>reviewRow(item,criterionIcon(item),{attrs:'data-b="review" data-index="'+cfg.criteria.indexOf(item)+'" data-value="'+h(item.percent)+'"',checked:ans.review===Number(item.percent)&&(ans.reviewIndex==null||ans.reviewIndex===cfg.criteria.indexOf(item)),criteria,score:(Math.round(cfg.points*item.percent)/100)+' из '+cfg.points+' баллов'})).join('')+'</div>';
  }}
- if(view==='reference'&&!valid){const ref=reference(id,cfg.d,demoAnswer(id,cfg,ans.seed));if(ref||id==='puzzle')result+='<div class="bk-reference"><small>Эталон</small>'+(id==='puzzle'?'<img src="'+h(cfg.d.image)+'" alt="Собранный пазл">':h(ref))+'</div>'}
+ if(view==='reference'&&!valid){
+  const ref=reference(id,cfg.d,demoAnswer(id,cfg,ans.seed));
+  let content=h(ref);
+  if(id==='puzzle')content='<img src="'+h(cfg.d.image)+'" alt="Собранный пазл">';
+  if(id==='image-choice'){
+   const correct=cfg.d.items.find(item=>item.key);
+   content='<img class="reference-choice-picture" src="'+h(correct.image)+'" alt="'+h(correct.label)+'">'+content;
+  }
+  if(content)result+='<div class="bk-reference"><small>Эталон</small>'+content+'</div>';
+ }
  }
  let editor='';try{const choices=inlineAuthor.choices();
  editor=choices??learner(id,cfg,ans,s)}catch{editor='<div class="field-error">Проверьте параметры вопроса.</div>'}
- const decorating=!locked(),handles=decorating?['up','left','right'].map(side=>'<span aria-hidden="true" class="wg__plus wg__plus--'+side+'"></span>').join('')+act('add-question','Добавить вопрос','<span aria-hidden="true">+</span> вопрос','question-add'): '';
+ const decorating=!locked(),handles=decorating?['up','left','right'].map(side=>'<span aria-hidden="true" class="wg__plus wg__plus--'+side+'"></span>').join('')+act('add-question','Добавить вопрос',glyph('e95d')+'<span>вопрос</span>','question-add'): '';
  card='<article class="widget wg'+(decorating?' is-active':'')+'">'+handles+'<div class="wg__content widget-content"><h2 class="widget-title">'+(inlineAuthor.field('title') ?? ('<span class="question-label '+(!cfg.title?'question-placeholder':'')+'">'+h(titleText(id,cfg,ans)||'Текст вопроса')+'</span>'))+(cfg.opts.includes('required')?'<sup class="required-star">*</sup>':'')+(cfg.opts.includes('hint')?act('hint','Подсказка','ⓘ','hint-btn'):'')+'</h2>'+(showHint?'<div class="bk-muted">'+h(cfg.hint)+'</div>':'')+(inlineAuthor.field('description') ?? (cfg.description?'<div class="widget-description">'+h(cfg.description)+'</div>':''))+(cfg.opts.includes('materials')?cfg.materials.map(f=>'<a class="bk-material" href="'+h(f.url)+'" target="_blank" rel="noopener">'+h(f.name)+'</a>').join(''):'')+editor+
  '<div class="bk-extra">'+(!locked()&&cfg.opts.includes('comment')?act('comment','Комментировать',glyph('e65d'),'bk-link'):'')+(!locked()&&cfg.opts.includes('attach')?upload('Приложить файл','extras','*/*',true):'')+'</div>'+
  (cfg.opts.includes('comment')&&(ans.comment||session.comment)?'<textarea class="answer-comment" rows="2" placeholder="Комментарий" aria-label="Комментарий" data-comment '+(locked()?'readonly':'')+'>'+h(ans.comment)+'</textarea>':'')+(cfg.opts.includes('attach')?ans.attachments.map(f=>'<a class="bk-material" href="'+h(f.url)+'" target="_blank" rel="noopener">'+h(f.name)+'</a>').join(''):'')+result+'</div></article>'}
@@ -188,11 +197,11 @@ export function mountBank(onLegacy,attachments){
   if(!item)return;
   const edited=getPath(c(),session.edit),inside=edited===item;
   // Changes made to the open row are reversible, including the previous single-choice key.
-  if(inside&&id==='single'&&!keyUndo)keyUndo=new Map(d.items.filter(row=>row!==item).map(row=>[row.id,keyValues(row)]));
+  if(inside&&singleChoice(id)&&!keyUndo)keyUndo=new Map(d.items.filter(row=>row!==item).map(row=>[row.id,keyValues(row)]));
   const before=edited&&keyValues(edited);
   markChoiceCorrect(id,d,item.id,el.checked);
   if(!inside&&editCopy&&before){
-   if(id==='single')keyUndo=null;
+   if(singleChoice(id))keyUndo=null;
    for(const name of ['key','chosen','otherwise'])if(before[name]!==edited[name])editCopy[name]=edited[name];
    if(id==='multi')keyUndo?.delete(item.id);
   }
@@ -203,7 +212,7 @@ export function mountBank(onLegacy,attachments){
  frame.addEventListener('focusin',e=>{if(e.target.hasAttribute('data-new-criterion'))newCriterion()});
  function resetRuntime(){const seed=a().seed;session.answer=blank(id,c(),seed);view='unanswered';feedback='';armed='';runId++}
  function resetAfterDraftChange(){
-  if(['single','multi'].includes(id)){
+  if(optionChoice(id)){
    const active=new Set(c().d.items.map(item=>item.id));a().sels=a().sels.filter(key=>active.has(key));
    a().review=null;view='unanswered';feedback='';runId++;
   }else resetRuntime();
@@ -254,6 +263,35 @@ export function mountBank(onLegacy,attachments){
  else if(el.hasAttribute('data-coordinate')){const k=armed||c().d.zones[0]?.id,p=[...(a().map[k]||[50,50])];if(!validNumber(fieldRule(el),el.value))return;p[el.dataset.coordinate]=Number(el.value.replace(',','.'));a().map[k]=p;changed();left()}
  else if(el.dataset.ans){updateAnswer(el);if(['match','tree','diagram','algorithm'].includes(id))left()}
  });
+ const imageReplacements=new WeakMap();
+ async function loadChoiceImages(files,path,cfg,owner){
+  const append=path==='image-options';
+  const item=append?null:cfg.d.items.find(row=>row.id===path.slice('image-option:'.length));
+  if(!append&&!item)return;
+  const token={};
+  if(item)imageReplacements.set(item,token);
+  const current=()=>session===owner&&c()===cfg&&(!item||(cfg.d.items.includes(item)&&imageReplacements.get(item)===token));
+  const images=[];
+  let applied=false;
+  try{
+   for(const file of files){
+    if(!file.type.startsWith('image/'))throw Error('Выберите файл изображения.');
+    images.push({image:tracked(file),label:file.name.replace(/\.[^.]+$/,'')||file.name});
+   }
+   await Promise.all(images.map(async data=>{
+    const preview=new Image();preview.src=data.image;
+    try{await preview.decode()}catch{throw Error('Не удалось открыть изображение.')}
+   }));
+   if(!current())return;
+   if(append)cfg.d.items.push(...images.map(data=>({...freshRow('image-choice','items',cfg),...data})));
+   else item.image=images[0].image;
+   applied=true;error='';resetAfterDraftChange();
+  }catch(e){if(current())throw e}
+  finally{
+   if(item&&imageReplacements.get(item)===token)imageReplacements.delete(item);
+   if(!applied)for(const data of images){URL.revokeObjectURL(data.image);urls.delete(data.image)}
+  }
+ }
  async function loadFiles(el){
   const files=[...el.files],path=el.dataset.upload,cfg=c(),owner=session,answer=a(),currentId=id;if(!files.length)return;
   try{if(path==='answer'){
@@ -264,6 +302,8 @@ export function mountBank(onLegacy,attachments){
     if(!Number.isFinite(duration)||duration>cfg.d.seconds)throw Error('Проверьте длительность записи.');
    }incoming.push({url,name:f.name})}
    if(session!==owner||a()!==answer||locked())return;answer.files.push(...incoming);changed()
+  }else if(path==='image-options'||path.startsWith('image-option:')){
+   await loadChoiceImages(files,path,cfg,owner);
   }else if(path==='extras'){answer.attachments.push(...files.map(f=>({name:f.name,url:tracked(f)})))}
   else {if(!files[0].type.startsWith('image/'))throw Error('Выберите изображение.');putPath(cfg,path,tracked(files[0]));resetRuntime()}
   }catch(e){if(session===owner)feedback=e.message}if(session===owner)render();
@@ -408,7 +448,7 @@ export function mountBank(onLegacy,attachments){
   }else edit(el.dataset.loc);
   return;
  }
- case 'row-add':{cancelRow();const key=el.dataset.key,arr=c().d[key];arr.push(freshRow(id,key,c()));edit('d.'+key+'.'+(arr.length-1),true);if(key==='items'&&(id==='single'||id==='multi'))left();return}
+ case 'row-add':{cancelRow();const key=el.dataset.key,arr=c().d[key];arr.push(freshRow(id,key,c()));edit('d.'+key+'.'+(arr.length-1),true);if(key==='items'&&optionChoice(id))left();return}
  case 'criterion-add':newCriterion();return;case 'symbol-choice':case 'symbol-color':{const k=getPath(c(),session.edit);if(action==='symbol-color')k.color=el.dataset.color;else k.symbol=el.dataset.symbol;right();const details=$('.bk-symbols');if(details)details.open=true;return}
  case 'row-cancel':cancelRow();error='';resetAfterDraftChange();render();return;
  case 'row-save':{const r=getPath(c(),session.edit);

@@ -57,9 +57,9 @@ test('Ограничение объёма действует до передач
  assert.equal(essayLengthUnit({min:'',minUnit:'sentences',maxUnit:'words'}),'words');
 });
 test('Общие панели всех типов используют эталонные компоненты при каждой заполненности',()=>{
- assert.equal(visibleTypes.length,7);
+ assert.deepEqual(visibleTypes.map(t=>t.id),['number','text','essay','file','single','multi','boolean','image-choice']);
  const ids=Object.keys(byId).filter(id=>!['text','number'].includes(id));
- assert.equal(ids.length,29);
+ assert.equal(ids.length,30);
  for(const id of ids)for(const level of ['first','typical','maximum']){
   const c=makeConfig(id,level),html=author(id,c,{choice:'difficulty'});
   for(const key of ['pe__head','pg-jump-content','combobox__menu','difficulty-menu-points','criterion-summary']) {
@@ -328,4 +328,16 @@ test('Условие видно под критерием ручной оцен�
  const automatic=makeConfig('multi');
  automatic.rubric='по критериям';
  assert.doesNotMatch(author('multi',automatic),/class="criterion-comment"/);
+});
+
+test('Выбор изображения оценивается по ID независимо от подписи и порядка',async()=>{
+ const {markChoiceCorrect}=await import('../question-model.mjs');
+ const c=makeConfig('image-choice'),a=demoAnswer('image-choice',c);
+ c.d.items.forEach(item=>item.label='Фото');c.d.shuffle=true;
+ assert.equal(grade('image-choice',c,a).ratio,1);
+ markChoiceCorrect('image-choice',c.d,c.d.items[0].id,true);
+ assert.equal(c.d.items.filter(i=>i.key).length,1);
+ assert.equal(grade('image-choice',c,a).ratio,0);
+ a.sels=[c.d.items[0].id];assert.equal(grade('image-choice',c,a).ratio,1);
+ delete c.d.items[0].image;assert.equal(grade('image-choice',c,a).status,'config');
 });

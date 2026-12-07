@@ -1,4 +1,4 @@
-import {byId,manualOnly,optNames,keyList,choiceCountLimits,choicePresentation} from './question-catalog.mjs';
+import {byId,manualOnly,optNames,keyList,choiceCountLimits,choicePresentation,optionChoice,singleChoice} from './question-catalog.mjs';
 import {words,orderedChoices,choiceOrder,assessmentCriteria} from './question-model.mjs';
 import {DIFFICULTIES} from './logic.mjs';
 import {
@@ -74,7 +74,7 @@ export function getPath(o,path){return path.split('.').reduce((out,k)=>out?.[k],
 export function putPath(o,path,value){const parts=path.split('.'),key=parts.pop();let n=o;for(const k of parts)n=n[k];n[key]=value}
 export const freshRow=(id,key,c)=>{
  let row={id:'u'+crypto.randomUUID().slice(0,8),label:''};
- const defaults={items:{...(id==='single'||id==='multi'?{variable:''}:{}),key:false,chosen:0,otherwise:0,violation:'без нарушения'},rows:id==='table'?{key:c.d.cols.map(()=> '—').join(' | '),editable:'1'}:{key:c.d.cols?.[0]?.id||''},vars:{min:1,max:10,step:1},pairs:{key:''},gaps:{key:'',kind:'текст',choices:''},zones:{x:50,y:50,r:12},nodes:id==='branch'?{options:[{label:'',next:'',points:1},{label:'',next:'',points:0}]}:{parent:'',target:'',editLabel:true,editTarget:false},steps:{kind:'текст',key:'',choices:'',weight:1},tests:{input:'[]',key:'[]',weight:1,hidden:false}};
+ const defaults={items:{...(optionChoice(id)?{variable:''}:{}),key:false,chosen:0,otherwise:0,violation:'без нарушения'},rows:id==='table'?{key:c.d.cols.map(()=> '—').join(' | '),editable:'1'}:{key:c.d.cols?.[0]?.id||''},vars:{min:1,max:10,step:1},pairs:{key:''},gaps:{key:'',kind:'текст',choices:''},zones:{x:50,y:50,r:12},nodes:id==='branch'?{options:[{label:'',next:'',points:1},{label:'',next:'',points:0}]}:{parent:'',target:'',editLabel:true,editTarget:false},steps:{kind:'текст',key:'',choices:'',weight:1},tests:{input:'[]',key:'[]',weight:1,hidden:false}};
  return {...row,...defaults[key]};
 };
 function annotated(c,u,base,[label,key,type,options]) {
@@ -104,7 +104,7 @@ const orderModes=[['manual','В заданном порядке'],['asc','По �
 const viewModes=['список','кнопки'];
 
 function correctMarker(id,item){
- const single=id==='single',type=single?'radio':'checkbox',label='Правильный ответ: '+(item.label||'Новый вариант');
+ const single=singleChoice(id),type=single?'radio':'checkbox',label='Правильный ответ: '+(item.label||'Новый вариант');
  const attrs='data-option-key="'+h(item.id)+'"';
  if(!single)return '<span class="choice-key">'+checkbox(label,attrs,item.key)+'</span>';
  return `<label class="choice-key df-radio ${item.key?'is-on':''}"><input type="${type}" name="author-correct-option" ${attrs} aria-label="${h(label)}" ${item.key?'checked':''}><span class="df-radio__box" aria-hidden="true"></span></label>`;
@@ -114,7 +114,8 @@ export function choiceOption(id,c,u,item,i){
  const path='d.items.'+i,open=u.edit===path, label=item.label||'Новый вариант';
  const key=correctMarker(id,item);
  if(!open){
-  const title=act('row-open',label,h(label),'choice-label','data-loc="'+path+'"');
+  const caption=id==='image-choice'?'<img class="choice-thumbnail" src="'+h(item.image)+'" alt=""><span data-choice-label>'+h(label)+'</span>':h(label);
+  const title=act('row-open',label,caption,'choice-label','data-loc="'+path+'"');
   const remove=act('drop-choice','Удалить вариант '+label,kitGlyph('e65c','btn__icon'),'choice-delete btn btn--ghost btn--style-danger btn--icon btn--size-m','data-id="'+h(item.id)+'"');
   return `<div class="choice-option" data-choice-item="${h(item.id)}">${key}${title}${remove}</div>`;
  }
@@ -122,16 +123,18 @@ export function choiceOption(id,c,u,item,i){
  const variable=u.editVariable||item.variable
   ? input(path+'.variable',item.variable??'','Переменная варианта',{top:true,topLabel:'Переменная'})
   : act('option-variable','Задать переменную варианта',kitGlyph('e971','btn__icon'),'btn btn--ghost btn--style-label btn--icon btn--size-m');
- return `<div class="choice-option is-editing bk-editor" data-choice-item="${h(item.id)}">${key}<div class="choice-name">${name}</div><div class="choice-fields">${variable}${editControls()}</div></div>`;
+ const picture=id==='image-choice'?'<div class="choice-picture-edit"><img class="choice-thumbnail" src="'+h(item.image)+'" alt="">'+upload('Заменить изображение','image-option:'+item.id,'image/*')+'</div>':'';
+ return `<div class="choice-option is-editing bk-editor" data-choice-item="${h(item.id)}">${key}<div class="choice-name">${name}</div>${picture}<div class="choice-fields">${variable}${editControls()}</div></div>`;
 }
 
 function choiceSettings(id,c,u){
- const d=c.d,add=act('row-add','Добавить вариант',kitGlyph('e95d','btn__icon'),'btn btn--ghost btn--icon btn--size-m choice-add','data-key="items"');
+ const d=c.d,add=id==='image-choice'?upload('Добавить изображения','image-options','image/*',true,'choice-add image-add'):act('row-add','Добавить вариант',kitGlyph('e95d','btn__icon'),'btn btn--ghost btn--icon btn--size-m choice-add','data-key="items"');
  const order=select(u,'choiceOrder',choiceOrder(d),'Порядок вариантов',orderModes,{triggerIcon:'e909',active:choiceOrder(d)!=='manual'});
  const header='<div class="choice-list-head">'+heading('Варианты')+add+order+'</div>';
  const indices=new Map(d.items.map((item,i)=>[item,i]));
  const items=orderedChoices(d).map(item=>choiceOption(id,c,u,item,indices.get(item))).join('');
- const group='<div class="choice-list" role="'+(id==='single'?'radiogroup':'group')+'" aria-label="Правильные варианты">'+items+'</div>';
+ const group='<div class="choice-list" role="'+(singleChoice(id)?'radiogroup':'group')+'" aria-label="Правильные варианты">'+items+'</div>';
+ if(id==='image-choice')return cloud(header+group,'choice-settings');
  const view=field(u,'Вид','d.presentation',choicePresentation(d.presentation),'select',viewModes);
  let limits='';
  if(id==='multi'&&choiceCountLimits(d)){
@@ -157,7 +160,10 @@ function group(id,c,u,[title,key,schema]){
  }).join('');
  return cloud(heading(title)+parts+act('row-add','Добавить пункт','＋ <span>Новый пункт</span>','bk-add','data-key="'+h(key)+'"'));
 }
-export const upload=(label,path,accept,multiple=false)=>'<label class="bk-upload">'+h(label)+'<input type="file" data-upload="'+h(path)+'" accept="'+h(accept)+'" '+(multiple?'multiple':'')+'></label>';
+export function upload(label,path,accept,multiple=false,cls=''){
+ const iconOnly=cls.includes('choice-add');
+ return '<label class="bk-upload'+(cls?' '+cls:'')+'"'+(iconOnly?' title="'+h(label)+'"':'')+'>'+(iconOnly?kitGlyph('e95d','btn__icon'):h(label))+'<input '+(iconOnly?'aria-label="'+h(label)+'" ':'')+'type="file" data-upload="'+h(path)+'" accept="'+h(accept)+'" '+(multiple?'multiple':'')+'></label>';
+}
 
 const actionAttrs = (name, key) => 'data-b="'+name+'"'+(key?' data-key="'+h(key)+'"':'');
 const removeOption = key => resetButton(actionAttrs('toggle-opt',key),'Убрать свойство «'+optNames[key]+'»');
@@ -231,7 +237,7 @@ function essaySettings(d,u) {
 }
 
 function typeSettings(id,c,u) {
-  if(id==='single'||id==='multi')return choiceSettings(id,c,u);
+  if(optionChoice(id))return choiceSettings(id,c,u);
   if(id==='boolean'){
    const truth=select(u,'d.truth',c.d.truth,'Правильный ответ',['верно','неверно']);
    return cloud('<div class="checking-header">'+heading('Правильный ответ')+truth+'</div>','answer-card');
