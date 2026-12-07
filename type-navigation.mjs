@@ -1,4 +1,4 @@
-import {catalog, byId} from './question-catalog.mjs';
+import {visibleTypes, byId} from './question-catalog.mjs';
 
 const sectionIcons = ['eac9', 'e677', 'e9ab', 'eac9', 'e6c9', 'eaaf', 'e6cc'];
 
@@ -13,9 +13,10 @@ export function toolbarType(id) {
 }
 
 export function typePanel(id) {
-  const options = catalog.map(type => {
+  const tabStop = visibleTypes.find(type => type.id === id) || visibleTypes[0];
+  const options = visibleTypes.map(type => {
     const active = type.id === id;
-    return `<button type="button" role="radio" aria-checked="${active}" tabindex="${active ? 0 : -1}" class="system-option df-radio${active ? ' is-on' : ''}" data-panel-type="${type.id}"><span class="df-radio__box"></span><span class="df-radio__text">${type.name}</span></button>`;
+    return `<button type="button" role="radio" aria-checked="${active}" tabindex="${type === tabStop ? 0 : -1}" class="system-option df-radio${active ? ' is-on' : ''}" data-panel-type="${type.id}"><span class="df-radio__box"></span><span class="df-radio__text">${type.name}</span></button>`;
   });
   return `<div class="df-group">Виджеты</div><div class="df-options question-type-list" role="radiogroup" aria-label="Виджеты">${options.join('')}</div>`;
 }
@@ -25,7 +26,7 @@ export function restoreTypePanel(root) {
   const list = root.querySelector('.question-type-list');
   if (!list || !list.clientHeight) return;
   list.scrollTop = panelOffset;
-  const item = list.querySelector('[aria-checked="true"]');
+  const item = list.querySelector('[tabindex="0"]');
   const box = list.getBoundingClientRect(), selected = item.getBoundingClientRect();
   if (selected.top < box.top) list.scrollTop += selected.top - box.top;
   if (selected.bottom > box.bottom) list.scrollTop += selected.bottom - box.bottom;
@@ -72,13 +73,13 @@ export function installTypeNavigation(selectType, openCatalog) {
     trigger = button;
     trigger.setAttribute('aria-expanded', 'true');
     trigger.setAttribute('aria-controls', menu.id);
-    results.innerHTML = catalog.map(({id, name}) => {
+    results.innerHTML = visibleTypes.map(({id, name}) => {
       const selected = id === button.dataset.typeTrigger;
       return `<button type="button" class="ui-menu__item type-menu-item${selected ? ' selected' : ''}" role="option" aria-selected="${selected}" data-menu-type="${id}"><span class="kit-icon" style="--kit-icon-size:16px" aria-hidden="true">&#x${typeIcon(id)};</span><span>${name}</span></button>`;
     }).join('') + '<button type="button" class="ui-menu__item" data-open-bank>Все типы вопросов</button>';
     document.body.append(menu);
     position();
-    const selected = results.querySelector('[aria-selected="true"]');
+    const selected = results.querySelector('[aria-selected="true"]') || results.firstElementChild;
     const delta = selected.getBoundingClientRect().bottom - results.getBoundingClientRect().bottom;
     results.scrollTop = Math.max(0, delta);
     (keyboard ? selected : button).focus({preventScroll:true});

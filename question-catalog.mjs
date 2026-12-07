@@ -14,6 +14,9 @@ const types = [
 ];
 export const catalog = types.map(([id,name,section],index)=>({id,name,section,index:index+1}));
 export const byId = Object.fromEntries(catalog.map(t=>[t.id,t]));
+// «Делаем сразу» по ТЗ. Остальные виджеты доступны по прежним прямым ссылкам.
+const currentStageIds = new Set(['number', 'text', 'essay', 'file', 'single', 'multi', 'boolean']);
+export const visibleTypes = catalog.filter(type => currentStageIds.has(type.id));
 export const manualOnly = new Set(['essay','file','audio','video','formula','sketch','canvas']);
 export const art = './question-media/plan.png';
 const labels = list=>list.map((label,i)=>({id:'i'+(i+1),label}));

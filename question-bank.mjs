@@ -1,6 +1,6 @@
 import {toolbarType, typePanel, restoreTypePanel, installTypeNavigation} from './type-navigation.mjs';
 import {visibilityFormula} from './logic.mjs';
-import {catalog,sections,byId,makeConfig,difficulty,keyList,manualOnly} from './question-catalog.mjs';
+import {visibleTypes,sections,byId,makeConfig,difficulty,keyList,manualOnly} from './question-catalog.mjs';
 import {blank,grade,problem,demoAnswer,words,mediaAllowed,bounded} from './question-model.mjs';
 import {author,h,act,glyph,upload,criterionIcon,freshRow,putPath,getPath} from './question-author.mjs';
 import {learner,titleText,reference} from './question-learner.mjs';
@@ -35,7 +35,7 @@ export function mountBank(onLegacy){
  function catalogOpen(){
   if(dialog.open)return;returnFocus=document.activeElement;
   dialog.innerHTML='<header><h2>Типы вопросов</h2><button aria-label="Закрыть" data-close>×</button></header><input aria-label="Найти тип вопроса" placeholder="Найти" type="search"><div class="bk-catalog-list"></div>';
-  const list=filter=>{const q=filter.trim().toLocaleLowerCase('ru');dialog.querySelector('.bk-catalog-list').innerHTML=sections.map((s,i)=>{const rows=catalog.filter(t=>t.section===i&&t.name.toLocaleLowerCase('ru').includes(q));return rows.length?'<section><h3>'+h(s)+'</h3>'+rows.map(t=>'<button data-type="'+t.id+'"><span>'+h(t.name)+'</span>'+(id===t.id?'<b>✓</b>':'')+'</button>').join('')+'</section>':''}).join('')||'<p>Ничего не найдено</p>'};list('');dialog.querySelector('input').oninput=e=>list(e.target.value);dialog.showModal();dialog.querySelector('input').focus()
+  const list=filter=>{const q=filter.trim().toLocaleLowerCase('ru');dialog.querySelector('.bk-catalog-list').innerHTML=sections.map((s,i)=>{const rows=visibleTypes.filter(t=>t.section===i&&t.name.toLocaleLowerCase('ru').includes(q));return rows.length?'<section><h3>'+h(s)+'</h3>'+rows.map(t=>'<button data-type="'+t.id+'"><span>'+h(t.name)+'</span>'+(id===t.id?'<b>✓</b>':'')+'</button>').join('')+'</section>':''}).join('')||'<p>Ничего не найдено</p>'};list('');dialog.querySelector('input').oninput=e=>list(e.target.value);dialog.showModal();dialog.querySelector('input').focus()
  }
  dialog.addEventListener('click',e=>{e.stopPropagation();if(e.target.closest('[data-close]')||e.target===dialog){dialog.close();return}const b=e.target.closest('[data-type]');if(b)openType(b.dataset.type)});
  dialog.addEventListener('close',()=>{if(returnFocus?.isConnected&&returnFocus.getClientRects().length)returnFocus.focus()});
