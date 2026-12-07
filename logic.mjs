@@ -1,3 +1,4 @@
+import {lengthError} from './text-length.mjs';
 import {validOutcomeIcon} from './outcome-icons.mjs';
 export const TYPES = {number:'Числовой ответ', text:'Простой текст'};
 export const DIFFICULTIES = [['veryEasy','очень легко',1],['easy','легко',2],['normal','нормально',3],['hard','сложно',4],['veryHard','очень сложно',5]];
@@ -9,7 +10,7 @@ export function defaults(type){
     description:type==='number'?'Введите целое число':'Введите название города',
     mode:'auto', difficulty:'veryEasy', customPoints:null, wholeOutcomes:null, manualAssessment:'whole', manualWhole:null, manualCriteria:null, answers:type==='number'?['366']:['Париж','Paris'], alternativesText:type==='number'?'':'Paris',
     format:type==='number'?'integer':'decimal', unit:type==='number'?'дней':'', min:'', max:'',
-    match:'exact', tolerance:'0', minLen:'', maxLen:'', ignoreCase:false, trim:false,
+    match:'exact', tolerance:'0', minLen:'', maxLen:'', minLenUnit:'chars', maxLenUnit:'chars', ignoreCase:false, trim:false,
     collapse:false, replaceYo:false, required:true, variable:type==='number'?'numeric_answer':'short_text_answer',
     tooltip:'', visibility:'always', visibilityFormula:'', materials:[], validation:'none', validationFormula:'', validationMessage:'', optional:type==='number'?['materials','required','limit-format']:['alternatives','required']
   };
@@ -29,7 +30,7 @@ export function maximumDefaults(type){
     ],
     required:true,visibility:'condition',visibilityFormula:'condition',
     optional:['variable','materials','alternatives',
-      ...(numeric?['tolerance','limit-format','limit-range']:['limit-minLen','limit-maxLen','normalization']),
+      ...(numeric?['tolerance','limit-format','limit-range']:['limit-minLen','limit-maxLen',...Object.keys(NORMALIZATION)]),
       'required','comment','answerFiles','tooltip','visibility','validation']
   };
   return {...defaults(type),...common,...(numeric?{
@@ -51,19 +52,30 @@ export function maximumDefaults(type){
   })};
 }
 
+export const NORMALIZATION={
+ 'norm-spaces':{label:'Удалять лишние пробелы',keys:['trim','collapse']},
+ 'norm-case':{label:'Не учитывать регистр',keys:['ignoreCase']},
+ 'norm-yo':{label:'Считать «ё» и «е» одинаковыми',keys:['replaceYo']}
+};
+function expandedOptions(c){
+ return c.optional.flatMap(id=>id==='normalization'
+  ? Object.keys(NORMALIZATION).filter(rule=>NORMALIZATION[rule].keys.some(k=>c[k]))
+  : [id]);
+}
 export const QUESTION_OPTIONAL_KEYS={
  materials:['materials'],variable:['variable'],tooltip:['tooltip'],visibility:['visibility','visibilityFormula'],
  validation:['validation','validationFormula','validationMessage'],
  alternatives:['alternativesText'],tolerance:['match','tolerance'],
- 'limit-format':['format'],'limit-range':['min','max'],'limit-minLen':['minLen'],'limit-maxLen':['maxLen'],
- comment:[],answerFiles:[],normalization:['ignoreCase','trim','collapse','replaceYo'],required:['required']
+ 'limit-format':['format'],'limit-range':['min','max'],'limit-minLen':['minLen','minLenUnit'],'limit-maxLen':['maxLen','maxLenUnit'],
+ comment:[],answerFiles:[],...Object.fromEntries(Object.entries(NORMALIZATION).map(([id,rule])=>[id,rule.keys])),required:['required']
 };
-export const ANSWER_OPTION_IDS=['alternatives','tolerance','limit-format','limit-range','limit-minLen','limit-maxLen','normalization','required','comment','answerFiles'];
+export const ANSWER_OPTION_IDS=['alternatives','tolerance','limit-format','limit-range','limit-minLen','limit-maxLen',...Object.keys(NORMALIZATION),'required','comment','answerFiles'];
 export function availableQuestionOptions(type,c){
  const ids=['variable','materials','tooltip','visibility','validation','alternatives',
-  ...(type==='number'?[...(c.mode==='auto'?['tolerance']:[]),'limit-format','limit-range']:['limit-minLen','limit-maxLen','normalization']),
+  ...(type==='number'?[...(c.mode==='auto'?['tolerance']:[]),'limit-format','limit-range']:['limit-minLen','limit-maxLen',...Object.keys(NORMALIZATION)]),
   'required','comment','answerFiles'];
- return ids.filter(id=>!c.optional.includes(id));
+ const active=expandedOptions(c);
+ return ids.filter(id=>!active.includes(id));
 }
 export const FORMAT_CHOICE_LABELS={integer:'Целое число',decimal:'Дробное число'};
 export const TOLERANCE_CHOICE_LABELS={absolute:'Абсолютная погрешность',relative:'Относительная погрешность'};
@@ -75,14 +87,16 @@ export function addQuestionOption(type,c,id,value){
  }else if(id==='tolerance'){
   if(!Object.hasOwn(TOLERANCE_CHOICE_LABELS,value))return false;
   c.match=value;c.tolerance='0';
- }else if(id==='normalization'){
-  Object.assign(c,{trim:true,collapse:true,ignoreCase:true,replaceYo:false});
+ }else if(NORMALIZATION[id]){
+  c.optional=expandedOptions(c);
+  for(const key of NORMALIZATION[id].keys)c[key]=true;
  }else if(id==='required')c.required=true;
  c.optional.push(id);
  return true;
 }
 export function removeQuestionOption(type,c,id){
- if(!c.optional.includes(id)||!Object.hasOwn(QUESTION_OPTIONAL_KEYS,id))return false;
+ if(!Object.hasOwn(QUESTION_OPTIONAL_KEYS,id)||!expandedOptions(c).includes(id))return false;
+ c.optional=expandedOptions(c);
  c.optional=c.optional.filter(k=>k!==id);
  const base=emptyDefaults(type);
  for(const key of QUESTION_OPTIONAL_KEYS[id])c[key]=clone(base[key]);
@@ -91,7 +105,7 @@ export function removeQuestionOption(type,c,id){
  return true;
 }
 export function answerOptionOrder(type,c){
- const active=c.optional.filter(id=>ANSWER_OPTION_IDS.includes(id)&&!(id==='tolerance'&&(type!=='number'||c.mode!=='auto')));
+ const active=expandedOptions(c).filter(id=>ANSWER_OPTION_IDS.includes(id)&&!(id==='tolerance'&&(type!=='number'||c.mode!=='auto')));
  const pinned=['alternatives','limit-range'];
  return [...pinned.filter(id=>active.includes(id)),...active.filter(id=>!pinned.includes(id))];
 }
@@ -333,7 +347,7 @@ export function checkConfig(type,c){
     if(c.answers.some(x=>x!==''&&parseNumber(x,c.format)===null))return 'Эталонные ответы должны соответствовать формату числа.';
   }else{
     for(const [v,label] of [[c.minLen,'Минимальная длина'],[c.maxLen,'Максимальная длина']])if(v!==''&&(!/^\d+$/.test(v)||!Number.isSafeInteger(Number(v))||Number(v)<0))return `${label}: укажите целое неотрицательное число.`;
-    if(c.minLen!==''&&c.maxLen!==''&&Number(c.minLen)>Number(c.maxLen))return 'Минимальная длина больше максимальной.';
+    if((c.minLenUnit||'chars')===(c.maxLenUnit||'chars')&&c.minLen!==''&&c.maxLen!==''&&Number(c.minLen)>Number(c.maxLen))return 'Минимальная длина больше максимальной.';
   }
   if(c.mode==='auto'&&!c.answers.some(x=>type==='number'?parseNumber(x,c.format)!==null:normalizeText(x,c).length>0))return 'Укажите хотя бы один эталонный ответ.';
   return '';
@@ -352,10 +366,10 @@ export function validateAnswer(type,c,answer){
     if(!validationFormula(c.validationFormula,type,n).value)return {ok:false,error:c.validationMessage||'Ответ не прошёл валидацию.'};
     return {ok:true,value:n};
   }
-  const n=normalizeText(raw,c); const len=[...n].length;
+  const n=normalizeText(raw,c);
   if(n.length===0)return c.required?{ok:false,error:'Введите ответ.'}:{ok:true,empty:true};
-  if(c.minLen!==''&&len<Number(c.minLen))return {ok:false,error:`Введите не менее ${c.minLen} символов.`};
-  if(c.maxLen!==''&&len>Number(c.maxLen))return {ok:false,error:`Введите не более ${c.maxLen} символов.`};
+  const lengthIssue=lengthError(n,c.minLen,c.maxLen,c.minLenUnit||'chars',c.maxLenUnit||'chars');
+  if(lengthIssue)return {ok:false,error:lengthIssue};
   if(c.validation==='letters'&&!/^[\p{L}\s]+$/u.test(n))return {ok:false,error:c.validationMessage||'Допустимы только буквы и пробелы.'};
   if(c.validation==='nodigits'&&/\p{N}/u.test(n))return {ok:false,error:c.validationMessage||'В ответе не должно быть цифр.'};
   if(!validationFormula(c.validationFormula,type,n).value)return {ok:false,error:c.validationMessage||'Ответ не прошёл валидацию.'};

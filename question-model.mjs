@@ -1,3 +1,4 @@
+import {lengthError} from './text-length.mjs';
 import {validationFormula,visibilityFormula} from './logic.mjs';
 import {byId,manualOnly,norm,splitList,keyList} from './question-catalog.mjs';
 export const bounded=(n,lo,hi)=>Math.max(lo,Math.min(hi,n));
@@ -61,7 +62,7 @@ export function problem(id,c){
  if(id==='single'&&(!d.weighted&&d.items.filter(x=>x.key).length!==1||d.weighted&&!d.items.some(x=>x.chosen>0))||id==='multi'&&!d.items.some(x=>x.key))return 'Отметьте верные варианты.';
  if(id==='multi'&&(!between(d.min,0,d.max)||!between(d.max,1,d.items.length)||!between(d.items.filter(x=>x.key).length,d.min,d.max)))return 'Проверьте лимиты выбора и ключ.';
  if(['file','audio','video'].includes(id)&&(!between(d.count,1,20)||!(d.mb>0)||('seconds' in d&&!(d.seconds>0))||!d.formats.trim()))return 'Проверьте форматы и ограничения файла.';
- if(id==='essay'&&(!between(d.min,0,d.max)||d.max<1))return 'Проверьте ограничения объёма.';
+ if(id==='essay'&&([d.min,d.max].some(n=>n!==''&&n!=null&&(!Number.isSafeInteger(Number(n))||Number(n)<0))||((d.minUnit||'words')===(d.maxUnit||'words')&&d.min!==''&&d.max!==''&&Number(d.min)>Number(d.max))))return 'Проверьте ограничения объёма.';
  if(id==='scale'&&(!Number.isInteger(d.min)||!Number.isInteger(d.max)||d.min>=d.max||d.max-d.min>20||!between(d.from,d.min,d.max)||!between(d.to,d.from,d.max)))return 'Проверьте границы шкалы и принимаемый диапазон.';
  if(id==='calculated'){if(d.vars.some(v=>!/^\w+$/.test(v.label)||!(/^[a-zA-Z_]/.test(v.label))||!(v.step>0)||!finite(v.min)||!finite(v.max)||v.min>v.max)||new Set(d.vars.map(v=>v.label)).size!==d.vars.length||!(d.tolerance>=0))return 'Проверьте имена и диапазоны переменных.';
  try{arithmetic(d.expression,generate(d));}catch(e){return e.message}}
@@ -151,7 +152,7 @@ export function grade(id,c,a){
  const d=c.d,err=problem(id,c);if(err)return {status:'config',message:err};
  if(!a.touched&&!c.opts.includes('required')&&incomplete(id,d,a))return {status:'skipped',message:'Ответ не дан.'};
  if(incomplete(id,d,a))return {status:'invalid',message:'Заполните ответ.'};
- if(id==='essay'){const n=words({passage:a.value}).length;if(!between(n,d.min,d.max))return {status:'invalid',message:'Объём ответа — от '+d.min+' до '+d.max+' слов.'}}
+ if(id==='essay'){const message=lengthError(a.value,d.min,d.max,d.minUnit||'words',d.maxUnit||'words');if(message)return {status:'invalid',message}}
  if(id==='multi'&&!between(a.sels.length,d.min,d.max))return {status:'invalid',message:'Выберите от '+d.min+' до '+d.max+' вариантов.'};
  if(c.opts.includes('validation')){const count=id==='essay'||id==='formula'||id==='code'?a.value.length:id==='scale'||id==='calculated'?Number(a.value.replace(',','.')):a.sels.length||a.files.length||a.drawing.length||a.route.length||Object.keys(a.map).length||a.order.length||Number(!!a.value);if(!validationFormula(c.validation,'number',count).value)return {status:'invalid',message:c.validationMessage}}
  if(id==='tree'){const nodes=d.nodes.map(n=>({...n,parent:a.map[n.id]==='root'?'':a.map[n.id]}));if(nodes.filter(n=>!n.parent).length!==1||graphIssue(nodes,'parent',d.depth))return {status:'invalid',message:'Соберите дерево с одним корнем, без циклов, в пределах заданной глубины.'}}

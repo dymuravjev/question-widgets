@@ -1,0 +1,125 @@
+/* Inline authoring is confined to the question card. */
+.widget .ia-text,
+.widget .ia-pill {
+  display: inline-grid;
+  grid-template-columns: minmax(0, 1fr);
+  min-width: 0;
+  max-width: 100%;
+  vertical-align: top;
+}
+.widget .ia-text {
+  width: 100%;
+  flex: 1 1 auto;
+  text-align: start;
+}
+.widget .ia-title {
+  font-size: 18px;
+  line-height: 24px;
+  font-weight: 600;
+}
+.widget .ia-description {
+  font-size: var(--font-font-size-font-size_m);
+  line-height: 20px;
+  font-weight: 400;
+}
+.widget .ia-mirror,
+.widget .ia-text > .ia-edit,
+.widget .ia-pill > .ia-edit {
+  grid-area: 1 / 1;
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  color: inherit;
+  font: inherit;
+  letter-spacing: inherit;
+  text-align: inherit;
+}
+.widget .ia-mirror {
+  visibility: hidden;
+  pointer-events: none;
+  user-select: none;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.widget .ia-text > textarea.ia-edit,
+.widget .ia-pill > input.ia-edit {
+  min-height: 0;
+  min-width: 0;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background: transparent;
+  resize: none;
+  outline: none;
+  cursor: text;
+}
+.widget .ia-text > .ia-edit::placeholder,
+.widget .ia-pill > .ia-edit::placeholder {
+  color: var(--text-label_text-color);
+  opacity: 1;
+}
+.widget .ia-text:focus-within {
+  box-shadow: inset 0 -1px var(--border-unaccented_border-color);
+}
+.widget .ia-choices {
+  display: grid;
+  justify-items: start;
+  gap: 8px;
+  margin-top: 16px;
+}
+.widget .ia-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 16px;
+  align-items: center;
+  gap: 6px;
+  max-width: 100%;
+  min-width: 0;
+}
+.widget .ia-row > input.ia-pick {
+  place-self: center;
+  width: 14px;
+  height: 14px;
+  margin: 0;
+  accent-color: var(--extra-marker_color);
+  cursor: pointer;
+}
+.widget .ia-pill {
+  color: var(--text-text-color);
+  padding: 8px 14px;
+  min-height: 40px;
+  align-items: center;
+  border: 1px solid #a8c8ed;
+  border-radius: 20px;
+  font-size: var(--font-font-size-font-size_m);
+  font-weight: 400;
+  line-height: 22px;
+}
+.widget .ia-pill > .ia-mirror {
+  white-space: pre;
+  overflow: hidden;
+}
+.widget .ia-pill > input.ia-edit {
+  width: 0;
+  min-width: 100%;
+}
+.widget .ia-new > .ia-pill {
+  grid-column: 1;
+  min-width: min(164px, 100%);
+}
+.widget .ia-pill:focus-within {
+  border-color: var(--text-link_text-color);
+}
+.widget .ia-pill:focus-within:has(input:placeholder-shown) {
+  background: #edf5fd;
+}
+
+.widget .ia-row > .ia-pick {grid-column:2;grid-row:1}
+.widget .ia-row > .ia-pill {grid-column:1;grid-row:1;min-width:min(122px,100%)}
+.widget .ia-new > .ia-pill {min-width:min(160px,100%)}
+.widget .ia-row > .ia-pick:disabled {visibility:hidden}
+.widget .ia-cards {display:flex;flex-wrap:wrap}
+@media (hover:hover) {
+  .widget .ia-row:not(:hover):not(:focus-within) > .ia-pick:not(:checked) {opacity:0}
+}

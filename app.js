@@ -1,12 +1,14 @@
+import {mountInlineAuthor} from './inline-author.mjs';
+import {esc, glyph, closeButton, resetButton, pgInput, pgChoice, row, rows, cloud, heading, panelHeader, criterionDivider, criterionSummary, positionMenus, layoutChips, positionFooterMenus, reviewRow, indicatorMarkup, pgOutcomeIcon, refreshOutcomeIcon} from './pg-kit.mjs';
+import {lengthOptions,lengthUnitLabel} from './text-length.mjs';
 import {toolbarType, typePanel, restoreTypePanel} from './type-navigation.mjs';
-import {ICON_GROUPS, getOutcomeIcon, validOutcomeIcon, searchOutcomeIcons} from './outcome-icons.mjs';
+import {validOutcomeIcon} from './outcome-icons.mjs';
 import {COMMON_UNITS, findUnit, searchUnits} from './units.mjs';
 import {fileKind,extension,typeNames,validLink,zipDirectory,readOffice} from './attachment-preview.mjs';
 import {scenarioMaterials} from './demo-materials/manifest.mjs';
-import {TYPES, DIFFICULTIES, dictionaryPoints, setDifficultyChoice, questionPoints, OUTCOME_COLORS, manualAssessment, usesCriteria, effectiveOutcomes, checkOutcomeConfig, createCriterionEdit, applyCriterionEdit, evaluateReview, manualPoints, isNumericDraft, normalizeNumericAlternativesDraft, numericAlternativeCaret, defaults, emptyDefaults, maximumDefaults, availableQuestionOptions, addQuestionOption, removeQuestionOption, answerOptionOrder, demoAnswerFor, FORMAT_CHOICE_LABELS, TOLERANCE_CHOICE_LABELS, parseAlternatives, clone, evaluate, validateAnswer, checkConfig, isVisible, usesVisibilityCondition, visibilityFormula, validationFormula, optionalChipLayout} from './logic.mjs';
+import {NORMALIZATION, TYPES, DIFFICULTIES, dictionaryPoints, setDifficultyChoice, questionPoints, manualAssessment, usesCriteria, effectiveOutcomes, checkOutcomeConfig, createCriterionEdit, applyCriterionEdit, evaluateReview, manualPoints, isNumericDraft, normalizeNumericAlternativesDraft, numericAlternativeCaret, defaults, emptyDefaults, maximumDefaults, availableQuestionOptions, addQuestionOption, removeQuestionOption, answerOptionOrder, demoAnswerFor, FORMAT_CHOICE_LABELS, TOLERANCE_CHOICE_LABELS, parseAlternatives, clone, evaluate, validateAnswer, checkConfig, isVisible, usesVisibilityCondition, visibilityFormula, validationFormula} from './logic.mjs';
 
 const $ = s=>document.querySelector(s);
-const esc = s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 // Glyph names and codes are taken from ui-kit 1.22.0 catalog ICON_DATA.
 const ICONS={check:'e75e',close:'e66c',back:'e9a9',down:'e9aa',right:'e9ab',plus:'e95d',gear:'e75d',trash:'eb72',erase:'e65c',info:'e64b',warn:'e675',more:'eab4',comment:'e65d',clip:'e671',limits:'eac2',monitor:'e90d',phone:'e637',required:'eae0',expand:'e95f',var:'e971',fx:'e9f1',norm:'e678',number:'eaaf',text:'eac9'};
 const MONITOR_ICON='<svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path fill="currentColor" fill-rule="evenodd" d="M0 0H16V9C16 10.6569 14.6569 12 13 12H3C1.34315 12 0 10.6569 0 9V0ZM1 1H15V9C15 10.1046 14.1046 11 13 11H3C1.89543 11 1 10.1046 1 9V1Z"/><path fill="currentColor" fill-rule="evenodd" d="M5.70313 13.4453C5.8886 13.1671 6.20083 13 6.53518 13H9.46482C9.79917 13 10.1114 13.1671 10.2969 13.4453L10.9635 14.4453C11.4066 15.1099 10.9302 16 10.1315 16H5.86852C5.06982 16 4.59343 15.1099 5.03647 14.4453L5.70313 13.4453ZM6.53518 14H9.46482L10.1315 15H5.86852L6.53518 14Z"/></svg>'; // Original DemoFrame monitor from demo-frame.js
@@ -32,6 +34,13 @@ const baseConfig=()=>scenarioConfig(state.example,state.type);
 const answerExtras=()=>profile().extras[state.type];
 const isNumber=()=>state.type==='number';
 const isLocked=()=>state.view!=='unanswered';
+const inlineAuthor = mountInlineAuthor($('#widget-preview'), {
+ read: () => ({enabled: !isLocked() && !profile().deleted[state.type], draft: current(), type: state.type}),
+ onEdit() {
+  renderSettings();
+  renderActions();
+ }
+});
 function prepareAnswerState(){
  if(state.view==='unanswered'){profile().runtime[state.type]='';profile().review[state.type]=null;}
  else if(!String(value()??'').trim())profile().runtime[state.type]=demoAnswerFor(state.type,current());
@@ -47,7 +56,7 @@ function unitOption(u,full=false){
  return `<button type="button" class="unit-option ${full?'unit-catalog-option':'combobox__item option'} ${selected?'is-selected selected':''}" ${full?'data-unit-pick':'data-set="unit" data-value'}="${esc(u.value)}" role="option" aria-selected="${selected}" aria-label="${esc(u.short+' '+u.name)}" title="${esc(u.name)}"><span class="unit-short">${esc(u.short)}</span><span class="unit-name">${esc(u.name)}</span>${full&&selected?icon('check',16):''}</button>`;
 }
 function unitSelector(id){
- const key='unit-'+id,open=state.choice===key,unit=current().unit, label=unit||'Ед. изм.';
+ const key='unit-'+id,open=state.choice===key,unit=current().unit, label=unit||'ед. изм.';
  const options=unit&&!COMMON_UNITS.some(u=>u.value===unit)?[findUnit(unit),...COMMON_UNITS]:COMMON_UNITS;
  return `<div class="pg-select-wrap combobox combobox--size-m unit-select ${open?'is-open':''}"><button class="combobox__field pe__dim-unit" type="button" data-choice="${key}" aria-expanded="${open}" aria-haspopup="listbox" aria-label="Единица измерения: ${esc(unit||'без единицы')}" title="${esc(label)}" ${open?'aria-controls="choice-'+key+'"':''}><span class="combobox__value">${esc(label)}</span></button>${open?`<div id="choice-${key}" class="combobox__menu choice-menu unit-menu" role="listbox" aria-label="Единицы измерения">${closeButton('data-action="close-unit-menu"','Закрыть список единиц','close-button--external unit-menu-close')}<div class="unit-menu-options">${options.map(u=>unitOption(u)).join('')}</div><div class="unit-menu-footer"><button type="button" class="btn btn--link btn--style-label btn--size-m" data-action="show-all-units"><span class="btn__caption">Показать все</span></button></div></div>`:''}</div>`;
 }
@@ -64,30 +73,15 @@ function showUnitCatalog(){
 function closeUnitCatalog(){const dialog=$('#unit-dialog dialog');if(dialog?.open)dialog.close();}
 function chooseUnit(value){closeUnitCatalog();state.choice=null;onSettingChange('unit',value,true);$('[data-choice="unit-reference"]')?.focus();}
 
-const closeButton=(attr,label,extra='')=>`<button type="button" class="close-button ${extra.includes('close-button--external')?'':'close-button--link-button'} ${extra}" ${attr} aria-label="${esc(label)}" title="${esc(label)}"></button>`;
-const resetButton=(attr,label)=>`<button type="button" class="pe__x remove-prop" ${attr} title="${esc(label)}" aria-label="${esc(label)}">&#xe66c;</button>`;
-const glyph=(code,cls='')=>`<span class="${cls}" aria-hidden="true">&#x${code};</span>`;
 function input(key,opts={}){
-  const val=opts.value??current()[key]??'', attr=opts.attr||`data-setting="${esc(key)}"`, aria=esc(opts.label||key);
-  const clear=opts.clear?resetButton(opts.clear,opts.clearLabel||'Удалить'):'';
-  const expand=opts.expand?`<button type="button" class="btn btn--ghost btn--style-label btn--icon btn--size-m formula-expand" data-expand-formula="${opts.expand}" aria-label="Развернуть редактор ${aria}" title="Развернуть редактор">${icon('expand',18)}</button>`:'';
-  const control=opts.multiline?`<textarea class="input__control" rows="${opts.minRows||1}" data-min-rows="${opts.minRows||1}" ${opts.maxRows?`data-max-rows="${opts.maxRows}"`:''} ${attr} aria-label="${aria}" placeholder="${esc(opts.placeholder||'')}" ${opts.hint?`title="${esc(opts.hint)}"`:''}>${esc(val)}</textarea>`:`<input class="input__control" type="text" ${attr} value="${esc(val)}" aria-label="${aria}" placeholder="${esc(opts.placeholder||'')}" ${opts.inputmode?`inputmode="${opts.inputmode}"`:''} autocomplete="off">`;
-  const jumpLabel=opts.top?esc(opts.topLabel||opts.label||key):'';
-  const labelMarkup=opts.top?`<span class="pg-jump-sizer" aria-hidden="true">${jumpLabel}</span><span class="input__label pg-jump-label" aria-hidden="true"><span class="pg-jump-label-text">${jumpLabel}</span></span>`:'';
-  const jumpContent=opts.top?`<div class="pg-jump-content">${control}${labelMarkup}</div>`:control;
-  const editor=`<div class="input input--size-m ${opts.multiline?'input--textarea':''} ${opts.top?'pg-jump-right':''}"${opts.width?` style="--pg-control-width:${opts.width}px"`:''}><div class="input__body"><div class="input__field pg-editor">${jumpContent}${opts.unit?unitSelector(opts.unit):''}${opts.suffix?`<span class="suffix" title="${esc(opts.suffix)}">${esc(opts.suffix)}</span>`:''}${expand}</div></div></div>`;
-  return clear?`<div class="pg-removable">${editor}${clear}</div>`:editor;
+ return pgInput(key,{...opts,value:opts.value??current()[key]??'',unitHtml:opts.unit?unitSelector(opts.unit):''});
 }
 const topField=(key,label,opts={})=>input(key,{label,...opts,topLabel:label,placeholder:" ",top:true});
-const row=(label,content,attrs='')=>`<div class="pe__row" ${attrs}><span class="pe__label">${esc(label)}</span><div class="pe__row-body pg-cell">${content}</div></div>`;
-const rows=(...r)=>`<div class="pe__rows pg-rows">${r.join('')}</div>`;
 
 const note=(t,editor=false)=>`<div class="pg-note ${editor?'editor-note':'full'}">${esc(t)}</div>`;
 const readOnly=v=>`<span class="pg-readonly">${esc(v)}</span>`;
 const checkbox=(key,label,checked=current()[key])=>`<label class="checkbox checkbox--outlined"><input type="checkbox" class="checkbox__input" data-setting="${key}" aria-label="${esc(label)}" ${checked?'checked':''}><span class="checkbox__box" aria-hidden="true"></span></label>`;
-const heading=(label,button='')=>`<div class="pe__title group-heading"><span>${esc(label)}</span>${button}</div>`;
-const cloud=(body,cls='')=>`<div class="pe__card${cls?' '+cls:''}">${body}</div>`;
-const OPTIONAL_LABELS={comment:'Можно комментировать',answerFiles:'Можно приложить файл',materials:'Материалы',variable:'Переменная',tooltip:'Всплывающая подсказка',visibility:'Видимость',validation:'Валидация',alternatives:'Допустимые ответы',tolerance:'Погрешность',limits:'Ограничения',normalization:'Нормализация ответа',required:'Заполнять обязательно','limit-format':'Формат числа','limit-range':'Диапазон','limit-minLen':'Мин. длина','limit-maxLen':'Макс. длина'};
+const OPTIONAL_LABELS={...Object.fromEntries(Object.entries(NORMALIZATION).map(([id,rule])=>[id,rule.label])),comment:'Можно комментировать',answerFiles:'Можно приложить файл',materials:'Материалы',variable:'Переменная',tooltip:'Всплывающая подсказка',visibility:'Видимость',validation:'Валидация',alternatives:'Допустимые ответы',tolerance:'Погрешность',limits:'Ограничения',normalization:'Нормализация ответа',required:'Заполнять обязательно','limit-format':'Формат числа','limit-range':'Диапазон','limit-minLen':'Мин. длина','limit-maxLen':'Макс. длина'};
 const removeProp=id=>resetButton(`data-remove-prop="${id}"`,`Убрать свойство «${OPTIONAL_LABELS[id]}»`);
 const optionalHeading=(id,extra='')=>heading(OPTIONAL_LABELS[id],removeProp(id)+extra);
 function answerOptional(id){
@@ -102,9 +96,16 @@ function answerOptional(id){
   case 'answerFiles':
   case 'required':return flag(OPTIONAL_LABELS[id]);
   case 'limit-range':return row('Диапазон',removable(`<div class="pg-control-pair range-pair">${input('min',{label:'Минимум',placeholder:'От',inputmode:'decimal',width:100})}${input('max',{label:'Максимум',placeholder:'До',inputmode:'decimal',width:100})}</div>`),attr);
-  case 'limit-minLen':return row('Мин. длина',removable(input('minLen',{label:'Минимальная длина',inputmode:'numeric',width:112,suffix:'симв.',placeholder:'Не задано'})),attr);
-  case 'limit-maxLen':return row('Макс. длина',removable(input('maxLen',{label:'Максимальная длина',inputmode:'numeric',width:112,suffix:'симв.',placeholder:'Не задано'})),attr);
-  case 'normalization':return full(`<div class="normalization-inline">${normalization()}</div>`);
+  case 'limit-minLen':
+  case 'limit-maxLen':{
+   const key=id==='limit-minLen'?'minLen':'maxLen',unitKey=key+'Unit',unit=c[unitKey]||'chars';
+   const label=key==='minLen'?'Минимальная длина':'Максимальная длина';
+   const suffixHtml=outcomeLink(unitKey,lengthOptions(false),'Единица длины: '+label,{selected:unit,triggerLabel:lengthUnitLabel(unit)});
+   return row(OPTIONAL_LABELS[id],removable(input(key,{label,inputmode:'numeric',width:112,suffixHtml,placeholder:'Не задано'})),attr);
+  }
+  case 'norm-spaces':
+  case 'norm-case':
+  case 'norm-yo':return flag(OPTIONAL_LABELS[id]);
   default:return '';
  }
 }
@@ -117,18 +118,19 @@ function answerGroup(){
 }
 function limitOptions(){return availableQuestionOptions(state.type,current()).filter(id=>id.startsWith('limit-'));}
 function footerOptions(){
- const available=availableQuestionOptions(state.type,current()),availableLimits=limitOptions();
+ const available=availableQuestionOptions(state.type,current()),availableLimits=limitOptions(),norms=available.filter(id=>NORMALIZATION[id]);
  const entries=[
   ['var','variable'],['clip','materials'],['text','alternatives'],
   ...(availableLimits.length?[['limits',availableLimits.length===1?availableLimits[0]:'limits']]:[]),
-  ['limits','tolerance'],['norm','normalization'],['required','required'],
+  ['limits','tolerance'],...(norms.length?[['norm',norms.length===1?norms[0]:'normalization']]:[]),['required','required'],
   ['comment','comment'],['clip','answerFiles'],
   ['info','tooltip'],['fx','visibility'],['warn','validation']
  ];
- return entries.filter(([,id])=>id==='limits'||available.includes(id));
+ return entries.filter(([,id])=>id==='limits'||id==='normalization'||available.includes(id));
 }
 // Choose the value before adding. Format choices are flattened in the restrictions menu.
 function optionChoices(id){
+ if(id==='normalization')return availableQuestionOptions(state.type,current()).filter(id=>NORMALIZATION[id]).map(id=>({id,label:OPTIONAL_LABELS[id]}));
  if(id==='limits')return limitOptions().flatMap(key=>key==='limit-format'?optionChoices(key):[{id:key,label:OPTIONAL_LABELS[key]}]);
  if(id==='limit-format')return Object.entries({integer:'Целое',decimal:'Дробное'}).map(([value,label])=>({id,value,label}));
  if(id==='tolerance')return Object.entries({absolute:'Абсолютная',relative:'Относительная'}).map(([value,label])=>({id,value,label}));
@@ -152,35 +154,10 @@ function footer(){
 }
 let footerObserver;
 function layoutOptionalFooter(){
- const foot=$('.pg-footer'), wrap=foot?.parentElement;if(!foot)return;
- const chips=Array.from(foot.querySelectorAll('[data-footer-option]')), more=foot.querySelector('[data-action="toggle-options"]');
- const style=getComputedStyle(foot), width=foot.clientWidth-parseFloat(style.paddingLeft)-parseFloat(style.paddingRight), gap=parseFloat(style.columnGap)||8;
- if(width<=0)return;
- // Measure the actual kit caption buttons, then use the same ordered wrapping as flexbox.
- chips.forEach(el=>{el.hidden=false;el.classList.remove('chips--icon');el.querySelector('.chips__caption').hidden=false;});more.hidden=true;
- const widths=chips.map(el=>el.getBoundingClientRect().width);
- const layout=optionalChipLayout(widths,width,gap);
- if(layout.mode!=='labels'){
-  chips.forEach((el,i)=>{el.classList.add('chips--icon');el.querySelector('.chips__caption').hidden=true;el.hidden=i>=layout.visible;});
-  more.hidden=layout.mode!=='overflow';
- }
- positionFooterMenus(wrap);
+ const foot=$('#settings .pg-footer');
+ if(layoutChips(foot))positionFooterMenus(foot.parentElement,state.limitMenu);
 }
-function positionFooterMenus(wrap){
- const r=wrap.getBoundingClientRect(), main=wrap.querySelector('.pg-main-menu'), sub=wrap.querySelector('.pg-limit-menu');
- const clamp=(x,w)=>Math.max(8,Math.min(x,window.innerWidth-w-12));
- const place=(menu,x,y)=>{if(!menu)return;const b=menu.getBoundingClientRect();menu.style.left=clamp(x,b.width)+'px';menu.style.top=Math.max(8,Math.min(y,window.innerHeight-b.height-8))+'px';};
- if(main){const trigger=wrap.querySelector('[data-action="toggle-options"]');place(main,trigger?.getBoundingClientRect().left||r.left,r.top+5);}
- if(sub){
-  if(state.limitMenu?.placement==='nested'&&main){
-   const m=main.getBoundingClientRect(), row=main.querySelector(`[data-option-group="${state.limitMenu.id}"]`)?.getBoundingClientRect(), w=sub.getBoundingClientRect().width;
-   const x=m.right+w+8<window.innerWidth?m.right-4:m.left-w+4;
-   place(sub,x,row?.top||m.top);
-  }else{
-   const trigger=wrap.querySelector(`[data-footer-option="${state.limitMenu?.id}"]`);const b=trigger?.getBoundingClientRect();place(sub,b?.left||r.left,b?.top||r.top);
-  }
- }
-}
+
 
 function mainSettings(){
  const c=current();
@@ -210,47 +187,25 @@ function syncPointEditor(){
  if(unit)unit.textContent=pointUnit(c);
 }
 function outcomeLink(key,options,aria,config={}){
- const selected=config.selected??current()[key],open=state.choice===key,label=config.triggerLabel??(options.find(o=>o[0]===selected)?.[1]||options[0][1]);
- const points=key==='difficulty';
- return `<div class="pg-select-wrap mode-select outcome-select"><button type="button" class="btn btn--link btn--style-link btn--size-m mode-link" data-choice="${key}" aria-haspopup="listbox" aria-expanded="${open}" aria-label="${aria}: ${esc(label)}" ${open?'aria-controls="choice-'+key+'"':''}><span class="btn__caption">${esc(label)}</span></button>${open?`<div class="combobox__menu choice-menu mode-menu ${points?'difficulty-menu':''}" id="choice-${key}" role="listbox" aria-label="${aria}">${options.map(([v,t,score])=>`<button type="button" class="combobox__item option ${v===selected?'is-selected selected':''}" role="option" aria-selected="${v===selected}" data-set="${key}" data-value="${v}" ${score!=null?'aria-label="'+esc(t+', '+score+' '+(score===1?'балл':score<5?'балла':'баллов'))+'"':''}><span class="combobox-option-text">${esc(t)}</span>${points?'<span class="difficulty-menu-points">'+(score??'')+'</span>':''}</button>`).join('')}</div>`:''}</div>`;
-}
-function outcomeDot(color){return `<span class="outcome-dot outcome-color-${OUTCOME_COLORS.includes(color)?color:'gray'}" aria-hidden="true"></span>`;}
-function indicatorMarkup(item){
- const spec=getOutcomeIcon(item?.icon??('circle:'+item?.color));
- return spec?collectionIcon(spec):outcomeDot(item?.color);
-}
-function collectionIcon(spec){
- if(spec.kind==='circle')return outcomeDot(spec.legacyColor);
- if(spec.kind==='glyph')return `<span class="result-icon icon-glyph" style="--result-color:${spec.color};font-family:${spec.font||'cbuc-icons'}" aria-hidden="true">&#x${spec.code};</span>`;
- return `<span class="result-icon icon-${spec.kind}" style="--result-color:${spec.color}" aria-hidden="true"><span>${spec.number??(spec.kind==='medal'?'★':'')}</span></span>`;
+ return pgChoice(key,options,aria,{selected:current()[key],open:state.choice===key,...config});
 }
 let iconQuery='',iconCategory='featured';
-function iconPickerResults(index,selected){
- const query=iconQuery.trim(),groups=query?searchOutcomeIcons(query):iconCategory==='featured'?ICON_GROUPS.slice(0,3):ICON_GROUPS.filter(g=>g.id===iconCategory);
- return groups.map(g=>`<section class="icon-picker-group"><h3>${esc(g.name)}</h3><div class="icon-picker-grid">${g.items.map(item=>`<button type="button" class="icon-picker-option option ${item.id===selected?'selected':''}" data-outcome-icon="${index}" data-value="${esc(item.id)}" title="${esc(item.name)}" aria-label="${esc(item.name)}" role="option" aria-selected="${item.id===selected}">${collectionIcon(item)}</button>`).join('')}</div></section>`).join('')||'<div class="empty-editor">Ничего не найдено</div>';
-}
 function refreshIconPicker(){
- const menu=$('.outcome-icon-picker');if(!menu)return;
- const results=menu.querySelector('.icon-picker-results'), index=Number(menu.dataset.index), selected=menu.dataset.selected;
- results.innerHTML=iconPickerResults(index,selected);results.scrollTop=0;
- menu.querySelectorAll('[data-icon-category]').forEach(btn=>btn.setAttribute('aria-pressed',String(btn.dataset.iconCategory===(iconCategory==='featured'?'status':iconCategory))));
+ refreshOutcomeIcon($('#settings .outcome-icon-picker'),{query:iconQuery,category:iconCategory});
  positionSettingsMenus();
 }
 function outcomeColorEditor(item,i){
- const id='outcome-color-'+i,open=state.choice===id,selected=item.icon??'circle:'+item.color,selectedSpec=getOutcomeIcon(selected);
- const tabs=[['status','Статусы',icon('check',18)],['number','Цифры','123'],['award','Награды','☆'],['all','Все иконки','<span class="kit-icon" style="--kit-icon-size:18px">&#xe721;</span>']];
- return `<div class="pg-select-wrap outcome-color-wrap"><button type="button" class="outcome-color-trigger" data-choice="${id}" aria-label="Индикатор результата ${i+1}: ${esc(selectedSpec?.name||'Выбрать иконку')}" aria-expanded="${open}" aria-haspopup="dialog" ${open?'aria-controls="choice-'+id+'"':''}>${indicatorMarkup(item)}</button>${open?`<div id="choice-${id}" class="ui-menu choice-menu outcome-icon-picker" role="dialog" aria-label="Выбор иконки" data-index="${i}" data-selected="${esc(selected)}"><div class="icon-picker-search"><input data-icon-search placeholder="Найти" aria-label="Поиск иконок" type="search" value="${esc(iconQuery)}">${closeButton('data-action="close-icon-picker"','Закрыть выбор иконки')}</div><div class="icon-picker-body"><div class="icon-picker-results" role="listbox" aria-label="Коллекция иконок">${iconPickerResults(i,selected)}</div><div class="icon-picker-tabs" role="group" aria-label="Категории иконок">${tabs.map(([v,n,ic])=>`<button type="button" data-icon-category="${v}" title="${n}" aria-label="${n}" aria-pressed="${(iconCategory==='featured'?'status':iconCategory)===v}">${ic}</button>`).join('')}</div></div></div>`:''}</div>`;
+ return pgOutcomeIcon(item,i,{open:state.choice==='outcome-color-'+i,query:iconQuery,category:iconCategory});
 }
 const criterionEdits=new WeakMap();
 function currentCriterionEdit(){
  return criterionEdits.get(current());
 }
-const criterionDivider='<span class="score-divider" aria-hidden="true">·</span>';
 function outcomeRow(item,i,edit,criteria){
  const noun=criteria?'критерий':'результат',nameLabel=criteria?'Название критерия':'Название результата';
  const percentText=criteria?item.percent:(i===0?'100':'0');
  if(!edit||edit.index!==i){
-  return `<button type="button" class="criterion-head criterion-summary" data-edit-criterion="${i}" aria-expanded="false" aria-label="Редактировать ${noun} ${esc(item.name)}" aria-describedby="outcome-percent-${i}">${indicatorMarkup(item)}<span class="criterion-pair"><span class="criterion-name">${esc(item.name)}</span>${criterionDivider}<span class="criterion-value" id="outcome-percent-${i}">${esc(percentText)}%</span></span></button>`;
+  return criterionSummary(indicatorMarkup(item),item.name,percentText,`data-edit-criterion="${i}" aria-label="Редактировать ${noun} ${esc(item.name)}"`,`outcome-percent-${i}`);
  }
  const fixed=!criteria||(!edit.adding&&(i===0||i===edit.items.length-1));
  const name=input('criterionName',{value:item.name,label:nameLabel,attr:'data-edit-name',placeholder:nameLabel});
@@ -331,10 +286,6 @@ function assessment(){
  const c=current(),header=`<div class="checking-header"><span class="pe__title group-heading">Проверка</span>${outcomeLink('mode',SELECTS.mode,'Способ проверки')}</div>`;
  const grid=`<div class="pe__rows pg-rows checking-grid">${difficultyRow()}</div>`;
  return cloud(header+grid+outcomeSettings());
-}
-function normalization(){
- const c=current(),list=[['normalizeSpaces','Удалять лишние пробелы',c.trim&&c.collapse],['ignoreCase','Не учитывать регистр',c.ignoreCase],['replaceYo','Считать «ё» и «е» одинаковыми',c.replaceYo]];
- return optionalHeading('normalization')+rows(...list.map(([k,t,checked])=>row(t,checkbox(k,t,checked))));
 }
 function fileSize(size){return size<1024?`${size} Б`:size<1048576?`${Math.round(size/1024)} КБ`:`${(size/1048576).toFixed(1)} МБ`;}
 const SOURCE_ROWS=[['computer','С компьютера'],['clipboard','Из буфера обмена'],['mobile','С мобильного устройства'],['scan','Скан'],['documents','Из документов'],['link','Ссылку']];
@@ -465,7 +416,7 @@ function optionalSettings(){
  return current().optional.filter(id=>Object.hasOwn(render,id)).map(id=>render[id]()).join('');
 }
 function focusOptional(id){
- const targets={materials:'[data-action="attachment-menu"]',variable:'[data-setting="variable"]',alternatives:'[data-alternatives]',tolerance:'[data-setting="tolerance"]',tooltip:'[data-setting="tooltip"]',visibility:'[data-setting="visibilityFormula"]',validation:'[data-setting="validationFormula"]','limit-format':'[data-remove-prop="limit-format"]','limit-range':'[data-setting="min"]','limit-minLen':'[data-setting="minLen"]','limit-maxLen':'[data-setting="maxLen"]',normalization:'[data-setting="normalizeSpaces"]',required:'[data-remove-prop="required"]'};
+ const targets={materials:'[data-action="attachment-menu"]',variable:'[data-setting="variable"]',alternatives:'[data-alternatives]',tolerance:'[data-setting="tolerance"]',tooltip:'[data-setting="tooltip"]',visibility:'[data-setting="visibilityFormula"]',validation:'[data-setting="validationFormula"]','limit-format':'[data-remove-prop="limit-format"]','limit-range':'[data-setting="min"]','limit-minLen':'[data-setting="minLen"]','limit-maxLen':'[data-setting="maxLen"]',required:'[data-remove-prop="required"]'};
  $(targets[id]||`[data-remove-prop="${id}"]`)?.focus();
  if(id==='tolerance')$(targets[id])?.select();
 }
@@ -509,45 +460,7 @@ function updateScrollShadows(){
  pg.classList.toggle('scrolled-top',scroll.scrollTop>1);
  pg.classList.toggle('scrolled-bottom',scroll.scrollHeight-scroll.clientHeight-scroll.scrollTop>1);
 }
-// Measure the real inline text baseline; font sizes and line heights differ between trigger and list.
-function textBaseline(el){
- const marker=document.createElement('span');
- marker.style.cssText='display:inline-block;width:0;height:0;vertical-align:baseline;pointer-events:none';
- el.append(marker);const y=marker.getBoundingClientRect().top;marker.remove();return y;
-}
-// Menus overlap the trigger, aligning the first item (or the attachment heading) baseline.
-function positionSettingsMenus(){
- const scroll=$('.pg-scroll');if(!scroll)return;
- const viewport=scroll.getBoundingClientRect(), vw=document.documentElement.clientWidth, vh=document.documentElement.clientHeight;
- for(const menu of scroll.querySelectorAll('.choice-menu,.attachment-menu')){
-  const trigger=menu.parentElement.querySelector(':scope > button');if(!trigger)continue;
-  const r=trigger.getBoundingClientRect(), attach=menu.classList.contains('attachment-menu'), combo=menu.classList.contains('combobox__menu');
-  const inView=r.bottom>viewport.top&&r.top<viewport.bottom;
-  menu.style.visibility=inView?'visible':'hidden';
-  if(!inView)continue;
-  menu.style.maxHeight=Math.max(44,vh-16)+'px';
-  if(menu.classList.contains('outcome-icon-picker')){const width=menu.offsetWidth,height=menu.offsetHeight;menu.style.left=Math.max(8,Math.min(r.left-8,vw-width-8))+'px';menu.style.top=Math.max(8,Math.min(r.top-8,vh-height-8))+'px';continue;}
-  if(menu.classList.contains('unit-menu')){const width=menu.offsetWidth,height=menu.offsetHeight,overhang=menu.querySelector('.unit-menu-close').offsetWidth/2;menu.style.left=Math.max(8,Math.min(r.right-width+10,vw-width-overhang-8))+'px';menu.style.top=Math.max(8,Math.min(r.top-10,vh-height-8))+'px';continue;}
-  if(combo&&!menu.classList.contains('difficulty-menu'))menu.style.minWidth=Math.min(vw-16,r.width+16)+'px';
-  const triggerText=trigger.querySelector('.btn__caption,.combobox__value');
-  const itemText=menu.querySelector(attach?'.attachment-menu-heading > span:last-child':'.ui-menu__choice-text,.combobox-option-text');
-  const menuRect=menu.getBoundingClientRect(), first=menu.querySelector('[role="option"]');
-  // Keep first text baseline stable even when the menu is internally scrolled.
-  const scrollOffset=menu.scrollTop;
-  let x=r.left-8,y=r.top-8;
-  if(triggerText&&itemText){
-   x=triggerText.getBoundingClientRect().left-(itemText.getBoundingClientRect().left-menuRect.left);
-   y=textBaseline(triggerText)-(textBaseline(itemText)-menuRect.top+scrollOffset);
-  }else if(first){
-   const f=first.getBoundingClientRect();
-   y=(r.top+r.bottom)/2-((f.top+f.bottom)/2-menuRect.top+scrollOffset);
-  }
-  const width=menu.offsetWidth,top=Math.max(8,Math.min(y,vh-44));
-  menu.style.left=Math.max(8,Math.min(x,vw-width-8))+'px';
-  menu.style.top=top+'px';
-  menu.style.maxHeight=Math.max(44,vh-top-8)+'px';
- }
-}
+function positionSettingsMenus(){positionMenus($('#settings .pg-scroll'));}
 function refreshPgGeometry(){updateScrollShadows();positionSettingsMenus();}
 function settingsDirty(){return JSON.stringify(current())!==JSON.stringify(profile().saved[state.type])||criterionChanged();}
 function syncResetButton(){const button=$('[data-action="revert-settings"]');if(button)button.disabled=!settingsDirty();}
@@ -557,7 +470,7 @@ function renderSettings(){
   footerObserver?.disconnect();pgObserver?.disconnect();
   if(!state.pgOpen||profile().deleted[state.type]){root.innerHTML=`<div class="pg-placeholder">${profile().deleted[state.type]?'Добавьте виджет, чтобы открыть настройки.':'Окно настроек закрыто. Нажмите «Настроить» на тулбаре виджета.'}</div>`;return;}
   const commands=footer();
-  root.innerHTML=`<div class="pg pe"><div class="pg-header pe__head"><h2 class="pe__name pe__name--static">${esc(TYPES[state.type])}</h2><div class="pe__cmds"><button type="button" class="btn btn--link btn--style-label btn--icon btn--size-m pe__reset" data-action="revert-settings" title="Сбросить несохранённые изменения" aria-label="Сбросить несохранённые изменения" ${settingsDirty()?'':'disabled'}>${glyph('e62c','btn__icon')}</button><button type="button" class="btn btn--filled btn--style-success btn--icon btn--size-m pe__done" data-action="save-settings" title="Сохранить" aria-label="Сохранить настройки">${glyph('e75e','btn__icon')}</button>${closeButton('data-action="cancel-settings"','Закрыть настройки','pe__close')}</div></div><div class="pg-scroll" data-scene="${scene}" role="region" aria-label="Параметры вопроса"><div class="pe__body">${mainSettings()}<div id="config-message"></div></div></div>${commands?`<div class="pg-bottom">${commands}</div>`:''}</div>`;
+  root.innerHTML=`<div class="pg pe">${panelHeader(TYPES[state.type],{reset:'data-action="revert-settings"',save:'data-action="save-settings"',cancel:'data-action="cancel-settings"',dirty:settingsDirty()})}<div class="pg-scroll" data-scene="${scene}" role="region" aria-label="Параметры вопроса"><div class="pe__body">${mainSettings()}<div id="config-message"></div></div></div>${commands?`<div class="pg-bottom">${commands}</div>`:''}</div>`;
   autoGrow();renderConfigError();layoutOptionalFooter();
   const scroll=root.querySelector('.pg-scroll');scroll.scrollTop=scrollTop;
   scroll.addEventListener('scroll',refreshPgGeometry,{passive:true});refreshPgGeometry();
@@ -616,7 +529,7 @@ function renderWidget(){
  const visible=isVisible(c,state.condition), rt=(state.view==='result'||state.view==='reference')?evaluateReview(state.type,c,value(),profile().review[state.type],state.condition):null;
  const invalid=state.showValidation||rt?.kind==='invalid'?(validateAnswer(state.type,c,value())):null;
  const hint=c.tooltip?`<button type="button" class="hint-btn" aria-label="Всплывающая подсказка" data-action="hint" aria-expanded="${state.hint}" ${state.hint?'aria-describedby="learner-hint"':''}>${icon('info',17)}</button>`:'';
- root.innerHTML=`<div class="widget-size ${widthClass}">${contextOpen()}${widgetToolbar()}${visible?`<article class="widget wg"><div class="wg__content widget-content"><h2 class="widget-title"><span class="question-label ${!c.title.trim()?'question-placeholder':''}">${esc(c.title||'Текст вопроса')}${c.required?'<span class="required-star">*</span>':''}</span>${hint}</h2>${c.description?`<div class="widget-description">${esc(c.description)}</div>`:''}${renderMaterials(c.materials)}<div class="input input--size-xl answer-input"><div class="input__body"><div id="answer-line" class="input__field answer-line ${isLocked()?'readonly':''} ${invalid&&!invalid.ok?'invalid':''}"><input type="text" class="input__control" id="learner-answer" aria-label="Ответ ученика" placeholder="Введите ответ" value="${esc(value())}" ${isLocked()?'readonly':''} ${isNumber()?`inputmode="${c.format==='integer'?'numeric':'decimal'}"`:''} autocomplete="off">${isNumber()&&c.unit?`<span class="answer-unit">${esc(c.unit)}</span>`:''}${learnerCommands(c)}</div></div></div><div id="runtime-validation">${invalid&&!invalid.ok?`<div class="field-error">${esc(invalid.error)}</div>`:''}</div>${learnerDetails(c)}${feedback(rt)}${state.view==='reference'&&rt?.kind!=='manual'&&c.mode==='auto'&&c.answers.filter(Boolean).length?`<div class="reference-value"><span>Правильный ответ</span><span>${esc(c.answers.filter(Boolean).join(' / '))}${isNumber()&&c.unit?' '+esc(c.unit):''}</span></div>`:''}</div></article>`:'<div class="widget-placeholder">Виджет скрыт по условию видимости.</div>'}</div>`;
+ root.innerHTML=`<div class="widget-size ${widthClass}">${contextOpen()}${widgetToolbar()}${visible?`<article class="widget wg"><div class="wg__content widget-content"><h2 class="widget-title">${inlineAuthor.field('title') ?? `<span class="question-label ${!c.title.trim()?'question-placeholder':''}">${esc(c.title||'Текст вопроса')}</span>`}${c.required?'<span class="required-star">*</span>':''}${hint}</h2>${inlineAuthor.field('description') ?? (c.description?`<div class="widget-description">${esc(c.description)}</div>`:'')}${renderMaterials(c.materials)}<div class="input input--size-xl answer-input"><div class="input__body"><div id="answer-line" class="input__field answer-line ${isLocked()?'readonly':''} ${invalid&&!invalid.ok?'invalid':''}"><input type="text" class="input__control" id="learner-answer" aria-label="Ответ ученика" placeholder="Введите ответ" value="${esc(value())}" ${isLocked()?'readonly':''} ${isNumber()?`inputmode="${c.format==='integer'?'numeric':'decimal'}"`:''} autocomplete="off">${isNumber()&&c.unit?`<span class="answer-unit">${esc(c.unit)}</span>`:''}${learnerCommands(c)}</div></div></div><div id="runtime-validation">${invalid&&!invalid.ok?`<div class="field-error">${esc(invalid.error)}</div>`:''}</div>${learnerDetails(c)}${feedback(rt)}${state.view==='reference'&&rt?.kind!=='manual'&&c.mode==='auto'&&c.answers.filter(Boolean).length?`<div class="reference-value"><span>Правильный ответ</span><span>${esc(c.answers.filter(Boolean).join(' / '))}${isNumber()&&c.unit?' '+esc(c.unit):''}</span></div>`:''}</div></article>`:'<div class="widget-placeholder">Виджет скрыт по условию видимости.</div>'}</div>`;
  if(state.hint&&visible&&c.tooltip){
   popup.textContent=c.tooltip;
   popup.hidden=false;
@@ -642,7 +555,7 @@ function reviewControls(){
  const c=current();
  if(!['result','reference'].includes(state.view)||evaluate(state.type,c,value(),state.condition).kind!=='manual')return '';
  const review=profile().review[state.type],max=questionPoints(c),list=effectiveOutcomes(c);
- return `<div class="review-controls"><span class="action-label">Демонстрация работы проверяющего</span><div class="review-criteria" role="radiogroup" aria-label="${usesCriteria(c)?'Критерий выполнения':'Результат проверки'}">${list.map(item=>`<button type="button" class="review-criterion" data-review-percent="${esc(item.percent)}" role="radio" aria-checked="${String(review?.percent)===String(item.percent)}"><span class="review-criterion-radio"></span>${indicatorMarkup(item)}<span class="review-criterion-text"><strong>${esc(item.name)}</strong>${usesCriteria(c)?`<span>${esc(item.condition)}</span>`:''}</span><span class="review-criterion-score">${usesCriteria(c)?esc(item.percent)+'%':''}<small>${manualPoints(max,Number(item.percent))} из ${displayPoints(max)} баллов</small></span></button>`).join('')}</div></div>`;
+ return `<div class="review-controls"><div class="review-criteria" role="radiogroup" aria-label="${usesCriteria(c)?'Критерий выполнения':'Результат проверки'}">${list.map(item=>reviewRow(item,indicatorMarkup(item),{attrs:`data-review-percent="${esc(item.percent)}"`,checked:String(review?.percent)===String(item.percent),criteria:usesCriteria(c),score:manualPoints(max,Number(item.percent))+' из '+displayPoints(max)+' баллов'})).join('')}</div></div>`;
 }
 function submitReview(percent){
  const c=current(),base=evaluate(state.type,c,value(),state.condition);
@@ -653,8 +566,7 @@ function submitReview(percent){
 function renderActions(){
  const visible=isVisible(current(),state.condition), disabled=!visible||profile().deleted[state.type];
  const notConfigured=!!checkConfig(state.type,current());
- const status=notConfigured?'Заполните параметры вопроса в PropertyGrid.':!isLocked()?'Введите ответ и проверьте результат.':state.view==='readonly'?'Ответ доступен только для чтения.':state.view==='result'?'Демонстрация результата проверки.':'Демонстрация результата с эталоном.';
- $('#demo-actions').innerHTML=`<div class="demo-actions ${state.device==='phone'?'phone':''}"><span class="action-label">Демонстрация проверки</span><button class="btn btn--outlined btn--style-primary btn--size-xl" data-action="check-answer" ${disabled||notConfigured?'disabled':''}>Проверить ответ</button><button class="btn btn--outlined btn--style-default btn--size-xl" data-action="clear-answer" ${disabled?'disabled':''}>Очистить</button><span class="status">${status}</span>${disabled?'':reviewControls()}</div>`;
+ $('#demo-actions').innerHTML=`<div class="demo-actions ${state.device==='phone'?'phone':''}"><button class="btn btn--outlined btn--style-primary btn--size-xl" data-action="check-answer" ${disabled||notConfigured?'disabled':''}>Проверить ответ</button><button class="btn btn--outlined btn--style-default btn--size-xl" data-action="clear-answer" ${disabled?'disabled':''}>Очистить</button>${disabled?'':reviewControls()}</div>`;
 }
 function systemOption(key,val,t){return `<button type="button" class="system-option df-radio ${state[key]===val?'is-on':''}" data-system="${key}" data-value="${val}" role="radio" aria-checked="${state[key]===val}"><span class="df-radio__box"></span><span class="df-radio__text">${esc(t)}</span></button>`;}
 const block=(title,body)=>`<div class="df-group">${esc(title)}</div><div class="df-options" role="radiogroup" aria-label="${esc(title)}">${body}</div>`;
@@ -672,7 +584,7 @@ function renderAll(){renderWidget();renderSettings();renderSystem();}
 function onSettingChange(key,val,redraw=false){
   if(key==='mode'||key==='manualAssessment'){if(current()[key]!==val)criterionEdits.delete(current());current()[key]=val;profile().review[state.type]=null;}else if(key==='difficulty'){
    if(!setDifficultyChoice(current(),val))return;
-  }else if(key==='normalizeSpaces'){current().trim=val;current().collapse=val;}else current()[key]=val;
+  }else current()[key]=val;
   if(key==='tooltip')state.hint=false;
   if(redraw){state.choice=null;renderSettings();}else{renderConfigError();autoGrow();}
   renderWidget();if(key==='visibility'||key==='visibilityFormula')renderSystem();

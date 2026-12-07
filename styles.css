@@ -154,9 +154,6 @@ a{color:var(--link)}
 .pg .answer-options{width:100%;min-width:0}
 .pg .answer-option-full{grid-column:1/-1;min-width:0;display:flex;flex-direction:column;gap:4px}
 .pg .answer-option-full>.pg-removable>.input,.pg .primary-card>.pg-removable>.input{flex:1 1 0}
-.pg .normalization-inline{display:flex;flex-direction:column;gap:8px}
-.pg .normalization-inline .pe__rows{grid-template-columns:minmax(0,1fr) auto}
-.pg .normalization-inline .pe__label{white-space:normal}
 .pg .tolerance-value{gap:6px;min-width:0}
 .pg .tolerance-value>.input{flex:0 1 72px;width:72px;min-width:44px}
 .pg .tolerance-value>span{min-width:0;white-space:normal}
@@ -179,9 +176,10 @@ a{color:var(--link)}
 .pg .pg-removable.limit-value{width:100%}
 .pg .pg-removable>.pg-control-pair{flex:0 1 auto}
 .pg .pg-removable>.range-pair{width:208px;max-width:calc(100% - 20px);flex:0 1 208px}
-.pg .pg-removable>.pe__x{align-self:flex-end}
-.pg .group-heading:has(>.pe__x){align-items:baseline}
-.pg .group-heading:has(>.pe__x)>span{line-height:24px}
+.pg .pg-removable>.pe__x{align-self:center}
+.pg .pg-removable:has(textarea)>.pe__x{align-self:flex-start}
+.pg .group-heading:has(>.pe__x){align-items:center}
+.pg .group-heading:has(>.pe__x)>span{line-height:20px}
 .pg .group-heading>.pe__x,.pg .pg-present-option>.pe__x{margin-left:0;width:16px}
 .pg .input{width:100%;max-width:var(--pg-control-width,100%);min-width:0}
 /* 24px inline fields; multiline fields grow with their actual content. */
@@ -205,7 +203,7 @@ a{color:var(--link)}
 .pg .input--textarea .input__field:focus-within{--in-line:var(--border-unaccented_hover_border-color)}
 .pg .pe__x{flex:none;font-weight:400;font-style:normal}
 .pg .pe__x{font-synthesis:none}
-.pg .group-heading>.pe__x{display:inline-block;line-height:24px}
+.pg .group-heading>.pe__x{display:inline-flex;align-items:center;justify-content:center;height:24px;line-height:1}
 .pg .reference-editor{display:flex;align-items:baseline;gap:8px;min-width:0}
 .pg .reference-editor>.group-heading{flex:none;height:auto}
 .pg .reference-editor>.input{flex:1 1 0;min-width:0}
@@ -471,3 +469,8 @@ body:has(.material-viewer[open]){overflow:hidden}
 .unit-catalog-option .unit-name{white-space:normal}
 .unit-catalog-dialog .unit-custom{padding:10px 12px;display:flex;align-items:center;gap:8px;flex:none}
 .unit-catalog-dialog .unit-custom input{flex:1;min-width:0;border:0;border-bottom:1px solid var(--line);background:transparent;outline:none;height:28px}
+
+.pg .pg-editor > .outcome-select {display:flex;align-items:flex-end;align-self:flex-end;flex:none}
+.pg .pg-editor > .outcome-select > .mode-link {height:22px;min-height:0;padding:0 0 2px;color:var(--label);line-height:20px}
+.pg .pg-editor > .outcome-select .btn__caption {line-height:20px}
+.pg .pg-removable .suffix,.pg .tolerance-value .suffix {line-height:20px;padding:0 0 2px}

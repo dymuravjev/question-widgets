@@ -64,6 +64,7 @@ export function makeConfig(id,level='typical'){
   criteria:[{name:'Правильно',percent:100,condition:'Все требования выполнены.',color:'#0b9e31'},{name:'Частично правильно',percent:50,condition:'Ответ выполнен частично.',color:'#eeba55'},{name:'Неправильно',percent:0,condition:'Ответ не соответствует требованиям.',color:'#da261c'}],
   opts:level==='maximum'?['required','comment','attach','hint','materials']:[],hint:'Проверьте ответ перед отправкой.',variable:'answer',visibleWhen:'condition',validation:'value > 0',validationMessage:'Ответ не соответствует условию.',materials:level==='maximum'?[{name:'Памятка по передаче смены',url:'./question-media/handover.txt'}]:[]};
  if(level==='first'){
+  if(id==='single')config.d.items=config.d.items.slice(0,1);
   config.difficulty='очень легко';config.points=1;
   for(const key of ['reference','passage','extra','template'])if(key in config.d)config.d[key]='';
   for(const key of ['items','pairs','rows','cols','gaps','nodes','zones','steps','tests'])for(const [i,row] of (config.d[key]||[]).entries()){

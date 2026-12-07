@@ -1,3 +1,4 @@
+import {essayCounter} from './text-length.mjs';
 import {h,act,upload} from './question-author.mjs';
 import {splitList,keyList} from './question-catalog.mjs';
 import {generate,shuffled,words,cells} from './question-model.mjs';
@@ -32,7 +33,7 @@ export function learner(id,c,a,u){
  body=area(id==='code'?'Программный код':'Ответ','value',a.value,ph,id==='code'?'class="bk-code" spellcheck="false"':'');
  if(id==='code')body=txt(d.language)+body+d.tests.filter(t=>!t.hidden).map(t=>'<div class="bk-test">'+h(t.label)+'<code>'+h(t.input)+' → '+h(t.key)+'</code></div>').join('');
  if(id==='formula')body=txt([d.variables,d.domain].filter(Boolean).join(' · '))+body+'<div class="bk-tools">'+['π','²','³','√','×','÷','(',')'].map(k=>act('symbol',k,k,'bk-chip','data-value="'+k+'"')).join('')+'</div>';
- if(id==='essay')body+='<small class="bk-muted" data-word-count>'+words({passage:a.value}).length+' слов · '+h(d.min)+'–'+h(d.max)+'</small>';
+ if(id==='essay')body+='<small class="bk-muted" data-word-count>'+h(essayCounter(a.value,d))+'</small>';
  }else if(['file','audio','video'].includes(id)){
  body=listFile(a.files,id);
  if(!lock){
