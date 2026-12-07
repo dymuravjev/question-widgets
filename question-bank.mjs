@@ -20,7 +20,7 @@ export function mountBank(onLegacy,attachments){
  frame.innerHTML=original.querySelector('header').outerHTML+'<main class="layout"><section class="demo"><div class="demo-left"><div class="bk-preview"></div><div class="bk-actions"></div></div><div class="demo-right bk-settings"></div></section><aside class="system df-panel bk-system"></aside></main>';
  dialog.className='bk-catalog';dialog.setAttribute('aria-label','Типы вопросов');document.body.append(frame,dialog);
  const $=s=>frame.querySelector(s),profiles=new Map(),urls=new Set();
- let id='number',level='typical',view='unanswered',context='isolated',session,editCopy,editNew=false,ink='#245e9c',armed='',pg=true,opts=false,showHint=false,error='',feedback='',recording=null,runId=0,condition=true,returnFocus,drag='',nodeDrag='',tempLine=null,mediaEpoch=0;
+ let id='number',level='typical',view='unanswered',session,editCopy,editNew=false,ink='#245e9c',armed='',pg=true,opts=false,showHint=false,error='',feedback='',recording=null,runId=0,condition=true,returnFocus,drag='',nodeDrag='',tempLine=null,mediaEpoch=0;
  const tracked=f=>{const url=URL.createObjectURL(f);urls.add(url);return url};
  const get=()=>session,c=()=>get().config,a=()=>get().answer;
  let questions;
@@ -141,7 +141,7 @@ export function mountBank(onLegacy,attachments){
  (cfg.opts.includes('comment')&&(ans.comment||session.comment)?'<textarea class="answer-comment" rows="2" placeholder="Комментарий" aria-label="Комментарий" data-comment '+(locked()?'readonly':'')+'>'+h(ans.comment)+'</textarea>':'')+(cfg.opts.includes('attach')?ans.attachments.map(f=>'<a class="bk-material" href="'+h(f.url)+'" target="_blank" rel="noopener">'+h(f.name)+'</a>').join(''):'')+result+'</div></article>'}
  const toolbar='<div class="widget-toolbar tb tb--style-info">'+button('close-pg','Свернуть настройки',glyph('e9a9'))+toolbarType(id,multipleChoice(id,cfg.d))+button('settings','Настроить',glyph('e75d'))+button('delete','Удалить виджет',glyph('eb72'),'tb__btn--delete')+'</div>';
  const stack=questions.items.map((q,i)=>q===session?'<div>'+toolbar+card+'</div>':inactiveQuestion(q,i)).join('');
- $('.bk-preview').innerHTML='<div class="widget-size">'+(context==='assignment'?'<div class="test-context"><div class="context-top">Контрольная работа · Раздел 1</div><div class="context-name">Проверка знаний</div></div>':'')+'<div class="question-stack">'+stack+'</div></div>';
+ $('.bk-preview').innerHTML='<div class="widget-size"><div class="question-stack">'+stack+'</div></div>';
  if(locked())for(const el of $('.bk-preview').querySelectorAll('.bk-entry input,.bk-entry select,.bk-entry textarea,.bk-entry button'))if(!['step-prev','step-next'].includes(el.dataset.b))el.disabled=true;
  $('.bk-actions').innerHTML='<div class="demo-actions">'+act('check','Проверить ответ','Проверить ответ','btn btn--outlined btn--style-primary btn--size-xl',session.deleted||hidden||valid?'disabled':'')+act('clear','Очистить','Очистить','btn btn--outlined btn--style-default btn--size-xl')+(feedback?'<span class="status" role="status">'+h(feedback)+'</span>':'')+(review?'<div class="bk-review">'+review+'</div>':'')+'</div>';draw();
  }
@@ -169,7 +169,7 @@ export function mountBank(onLegacy,attachments){
   const key=choice;choice='';right();if(focus)$('[data-choice="'+CSS.escape(key)+'"]')?.focus({preventScroll:true});
  }
  function refreshIcons(){refreshOutcomeIcon($('.outcome-icon-picker'),{query:iconQuery,category:iconCategory});position()}
- function side(){ $('.bk-system').innerHTML='<div class="df-panel__top"><section class="df-card df-card--scen">'+radios('Заполненность','level',levels,level)+radios('Состояние ответа','view',id==='essay'?essayViews:views,view)+typePanel(id)+radios('Контекст','context',{isolated:'Отдельный виджет',assignment:'В контексте задания'},context)+(c().opts.includes('visible')?'<label class="bk-check"><input type="checkbox" data-condition-bank '+(condition?'checked':'')+'> Условие выполнено</label>':'')+'</section></div>';restoreTypePanel($('.bk-system'))}
+ function side(){ frame.dataset.example=level;$('.bk-system').innerHTML='<div class="df-panel__top"><section class="df-card df-card--scen">'+radios('Заполненность','level',levels,level)+radios('Состояние ответа','view',id==='essay'?essayViews:views,view)+typePanel(id)+(c().opts.includes('visible')?'<label class="bk-check"><input type="checkbox" data-condition-bank '+(condition?'checked':'')+'> Условие выполнено</label>':'')+'</section></div>';restoreTypePanel($('.bk-system'))}
  function render(){if(!id||legacy.has(id))return;left();right();side()}
  function changed(){a().touched=true;a().review=null;a().reviews={};delete a().testRatio;view='unanswered';feedback='';runId++}
  function cancelRow(){
@@ -411,7 +411,7 @@ export function mountBank(onLegacy,attachments){
  }
  case 'activate-question':activateQuestion(questions.items[i]);return;
  case 'settings':pg=true;right();return;case 'close-pg':choice='';opts=false;pg=false;right();return;
- case 'level':level=v;openType(id,false);return;case 'context':context=v;left();side();return;
+ case 'level':level=v;openType(id,false);return;
  case 'view':if(v==='unanswered'){view=v;feedback='';render();return}if(problem(id,c())){error=problem(id,c());right();return}
  if(!a().touched&&!a().files.length)session.answer=demoAnswer(id,c(),a().seed);if(v==='readonly'){view=v;stopRecording();render()}else await check(v,true);return;
  case 'clear':stopRecording();setAnswer();session.comment=false;render();return;

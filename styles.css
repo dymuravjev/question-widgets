@@ -91,13 +91,6 @@ a{color:var(--link)}
 .runtime-message.wait{color:var(--label)}
 .reference-value{padding-top:10px;border-top:1px solid var(--border-border-color);margin-top:10px;display:flex;flex-wrap:wrap;gap:8px;font-size:13px;line-height:18px}
 .reference-value span:first-child{color:var(--label)}
-.test-context{border-radius:var(--border-radius-border-radius_s);background:var(--cloud);padding:14px 14px 8px;box-shadow:0 0 var(--blur-shadow-blur_c) var(--color-shadow-color_c);margin-bottom:12px}
-.context-top{display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:13px;color:var(--label);margin-bottom:6px}
-.context-name{font-size:17px;font-weight:600}
-.context-nav{display:flex;gap:6px;margin-top:12px}
-.question-number{display:grid;place-items:center;width:25px;height:25px;border:1px solid var(--line);border-radius:5px;color:var(--label);font-size:12px}
-.question-number.active{border-color:var(--border-primary_border-color);color:var(--text-primary_text-color);background:var(--background-primary_background-color)}
-.context-foot{display:flex;align-items:center;justify-content:space-between;margin-top:12px;padding:11px 0 0;border-top:1px solid var(--border-border-color);font-size:13px;color:var(--label)}
 .widget-placeholder,.pg-placeholder{padding:18px 14px;color:var(--label);font-size:14px;border:1px dashed var(--line);border-radius:var(--border-radius-border-radius_s);background:var(--cloud)}
 .widget-placeholder button{color:var(--link);margin-top:12px;display:flex;align-items:center;gap:4px}
 .pg-placeholder{width:400px;max-width:100%;text-align:center}
@@ -112,6 +105,12 @@ a{color:var(--link)}
 .pg .pg-header{border-radius:var(--border-radius-border-radius_s) var(--border-radius-border-radius_s) 0 0}
 .pg .pg-bottom{padding:0 4px 4px;border-radius:0 0 var(--border-radius-border-radius_s) var(--border-radius-border-radius_s)}
 .pg-scroll{flex:0 1 auto;min-height:0;overflow-y:auto;overflow-x:hidden;overscroll-behavior-y:contain;scrollbar-width:thin;scroll-padding-block:4px}
+/* Keep long examples scrollable with the mouse, keyboard and touch. */
+html:has(.demo-frame[data-example="maximum"]:not([hidden])){
+ scrollbar-width:none;
+ & *{scrollbar-width:none}
+ &::-webkit-scrollbar,& *::-webkit-scrollbar{display:none}
+}
 .pg.scrolled-top>.pg-header{box-shadow:0 5px 9px -5px rgb(0 0 0 / .28)}
 .pg.scrolled-bottom>.pg-bottom{box-shadow:0 -5px 9px -5px rgb(0 0 0 / .24)}
 .pg .pg-scroll .choice-menu.ui-menu,.pg .pg-scroll .choice-menu.combobox__menu,.pg .pg-scroll .attachment-menu.ui-menu{position:fixed;top:0;left:0;right:auto;bottom:auto;z-index:40;max-width:calc(100vw - 16px);overflow-y:auto;overscroll-behavior:contain}
@@ -178,7 +177,7 @@ a{color:var(--link)}
 .pg .pg-removable>.range-pair{width:208px;max-width:calc(100% - 20px);flex:0 1 208px}
 .pg .pg-removable>.pe__x{align-self:center}
 .pg .pg-removable:has(textarea)>.pe__x{align-self:flex-start}
-.pg .group-heading:has(>.pe__x){align-items:center}
+.pg .group-heading:has(>.pe__x){align-items:baseline}
 .pg .group-heading:has(>.pe__x)>span{line-height:20px}
 .pg .group-heading>.pe__x,.pg .pg-present-option>.pe__x{margin-left:0;width:16px}
 .pg .input{width:100%;max-width:var(--pg-control-width,100%);min-width:0}
@@ -201,9 +200,13 @@ a{color:var(--link)}
 @media(prefers-reduced-motion:reduce){.pg .pg-jump-right .pg-jump-label,.pg .pg-jump-right .pg-jump-label-text{transition:none}}
 .pg .input__control:focus-visible{outline:none}
 .pg .input--textarea .input__field:focus-within{--in-line:var(--border-unaccented_hover_border-color)}
-.pg .pe__x{flex:none;font-weight:400;font-style:normal}
-.pg .pe__x{font-synthesis:none}
-.pg .group-heading>.pe__x{display:inline-flex;align-items:center;justify-content:center;height:24px;line-height:1}
+.pg .pe__x{display:inline-block;flex:none;font:inherit;line-height:20px;text-align:center}
+.pg :is(.pg-removable,.pg-cell:has(>.input),.truth-labels)>.pe__x{padding-bottom:2px}
+.pg .pe__x .reset-glyph{
+ font:normal var(--icon-icon_size-icon-size_s)/0 var(--icon-font-family-s_icon_font-family);
+ /* The kit glyph's lower edge is 74/512 em above its font baseline. */
+ vertical-align:-0.145em;font-synthesis:none;
+}
 .pg .reference-editor{display:flex;align-items:baseline;gap:8px;min-width:0}
 .pg .reference-editor>.group-heading{flex:none;height:auto}
 .pg .reference-editor>.input{flex:1 1 0;min-width:0}
@@ -215,7 +218,7 @@ a{color:var(--link)}
 .pg .unit-select .combobox__menu{min-width:184px;max-height:274px;overflow-y:auto;right:0}
 .pg .unit-custom{display:flex;align-items:center;gap:6px;padding:6px 8px;border-top:1px solid var(--border-border-color)}
 .pg .unit-custom input{width:100%;min-width:0;border:0;border-bottom:1px solid var(--line);outline:0;height:24px;font-size:13px}
-.pg-present-option{display:flex;align-items:center;gap:3px;min-height:24px;font-size:14px;line-height:20px}
+.pg-present-option{display:flex;align-items:baseline;gap:3px;min-height:24px;font-size:14px;line-height:20px}
 .pg .formula-expand.btn{flex:none;color:var(--label)}
 .pg .formula-expand.btn:hover{color:var(--icon)}
 
@@ -337,7 +340,7 @@ body:has(.material-viewer[open]){overflow:hidden}
 .formula-dialog-footer{padding:10px 12px;display:flex;justify-content:flex-end}
 
 @media(max-width:1140px){.demo-frame.df{margin:12px 16px 16px;height:calc(100dvh - 28px)}.layout{grid-template-columns:minmax(0,1fr) 214px;gap:8px}.demo{padding:16px;gap:16px}}
-@media(max-width:1000px){.layout{grid-template-columns:1fr;grid-template-rows:auto auto;overflow-y:auto;align-items:start}.system.df-panel{order:-1}.system .df-card--scen{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));grid-template-rows:auto auto;align-items:start}.system .df-group{grid-row:1}.system .df-options[role=radiogroup]{grid-row:2}.system .df-card--scen:has(.conditional-control){display:flex}.system .df-group{padding-top:6px}.system .df-card--bottom{display:none}.demo{min-height:0;grid-template-rows:auto}.pe.pg{max-height:calc(100dvh - 126px)}}
+@media(max-width:1000px){.layout{grid-template-columns:1fr;grid-template-rows:auto auto;overflow-y:auto;align-items:start}.system.df-panel{order:-1}.system .df-card--scen{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));grid-template-rows:auto auto;align-items:start}.system .df-group{grid-row:1}.system .df-options[role=radiogroup]{grid-row:2}.system .df-card--scen:has(.conditional-control){display:flex}.system .df-group{padding-top:6px}.system .df-card--bottom{display:none}.demo{min-height:0;grid-template-rows:auto}.pe.pg{max-height:calc(100dvh - 126px)}}
 @media(max-width:720px){.demo-frame.df{margin:8px 8px 16px;height:calc(100dvh - 24px);padding:0 6px 6px}.demo{grid-template-columns:minmax(0,1fr);grid-template-rows:auto auto;padding:12px;gap:24px}.demo-right{justify-content:flex-start}.pe.pg{max-width:400px;width:100%}.widget-size{max-width:480px}.system .df-card--scen{display:flex}.pg .pe__rows{grid-template-columns:minmax(0,max-content) minmax(0,1fr)}.pg .pe__label{white-space:normal;max-width:130px}.pg .combobox__menu{max-width:calc(100vw - 52px)}.toolbar-menu.type-menu{left:0}.demo-frame .df-head__title{font-size:20px}.demo-actions{margin-top:16px}}
 /* Outcome scale: classification of a scored question, not automatic similarity estimation. */
 .pg .outcome-section{display:flex;flex-direction:column;gap:8px;min-width:0}

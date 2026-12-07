@@ -5,7 +5,7 @@ export const esc = s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt
 
 export const closeButton=(attr,label,extra='')=>`<button type="button" class="close-button ${extra.includes('close-button--external')?'':'close-button--link-button'} ${extra}" ${attr} aria-label="${esc(label)}" title="${esc(label)}"></button>`;
 
-export const resetButton=(attr,label)=>`<button type="button" class="pe__x remove-prop" ${attr} title="${esc(label)}" aria-label="${esc(label)}">&#xe66c;</button>`;
+export const resetButton=(attr,label)=>`<button type="button" class="pe__x remove-prop" ${attr} title="${esc(label)}" aria-label="${esc(label)}"><span class="reset-glyph" aria-hidden="true">&#xe66c;</span></button>`;
 
 export const glyph=(code,cls='')=>`<span class="${cls}" aria-hidden="true">&#x${code};</span>`;
 
