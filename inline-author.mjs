@@ -1,13 +1,12 @@
+import {choicePresentation} from './question-catalog.mjs';
 import {orderedChoices} from './question-model.mjs';
 import { freshRow, h } from './question-author.mjs';
 
-let instance = 0;
 const labels = { title: 'Вопрос', description: 'Описание' };
 
-// read() returns the currently displayed { enabled, draft, type, selected, canPick }.
+// read() returns the currently displayed { enabled, draft, type, selected }.
 // The component edits the supplied draft. A demonstration answer is only changed by onPick.
 export function mountInlineAuthor(root, { read, onEdit = () => {}, onPick }) {
-  const radioGroup = 'inline-answer-' + ++instance;
   const pending = new WeakMap();
   const owners = new WeakMap();
   const events = new AbortController();
@@ -32,9 +31,10 @@ export function mountInlineAuthor(root, { read, onEdit = () => {}, onPick }) {
   function choiceRow(state, item) {
     const id = String(item.id);
     const selected = (state.selected ?? []).includes(item.id);
-    const type = state.type === 'multi' ? 'checkbox' : 'radio';
-    const picker = `<input class="ia-pick" type="${type}" name="${radioGroup}" data-ia-pick="${h(id)}" aria-label="${h(item.label || 'Вариант ответа')}"${selected ? ' checked' : ''}${state.canPick === false || !onPick ? ' disabled' : ''}>`;
-    return `<div class="ia-row">${picker}${pill(item.label, `data-ia-item="${h(id)}"`, 'Вариант', 'Текст варианта')}</div>`;
+    const label = h(item.label || 'Вариант');
+    const picker = `<button type="button" class="ia-answer" data-ia-pick="${h(id)}" aria-label="${label}" aria-pressed="${selected}"></button>`;
+    const remove = `<button type="button" class="ia-remove" data-b="drop-choice" data-id="${h(id)}" aria-label="Удалить вариант ${label}"><span class="kit-icon" aria-hidden="true">&#xeb72;</span></button>`;
+    return `<div class="ia-row">${picker}${pill(item.label, `data-ia-item="${h(id)}"`, 'Вариант', 'Текст варианта')}${remove}</div>`;
   }
 
   function choices() {
@@ -44,7 +44,7 @@ export function mountInlineAuthor(root, { read, onEdit = () => {}, onPick }) {
     const items = orderedChoices(d, state.seed);
     const rows = items.map(item => choiceRow(state, item)).join('');
     const next = pill(pending.get(state.draft) || '', 'data-ia-new', 'Добавить вариант', 'Добавить вариант');
-    return `<div class="ia-choices${d.presentation === 'карточки' ? ' ia-cards' : ''}" role="group"  aria-label="Варианты ответа">${rows}<div class="ia-row ia-new">${next}</div></div>`;
+    return `<div class="ia-choices${choicePresentation(d.presentation) === 'кнопки' ? ' ia-buttons' : ''}" role="group"  aria-label="Варианты ответа">${rows}<div class="ia-row ia-new">${next}</div></div>`;
   }
 
   function arrangeChoices(state) {
@@ -127,7 +127,9 @@ export function mountInlineAuthor(root, { read, onEdit = () => {}, onPick }) {
       const item = state.draft.d.items.find(row => String(row.id) === el.dataset.iaItem);
       if (!item) return;
       item.label = el.value;
-      el.closest('.ia-row').querySelector('.ia-pick').setAttribute('aria-label', el.value || 'Вариант ответа');
+      const row = el.closest('.ia-row');
+      row.querySelector('[data-ia-pick]').setAttribute('aria-label', el.value || 'Вариант');
+      row.querySelector('.ia-remove').setAttribute('aria-label', 'Удалить вариант ' + (el.value || 'Вариант'));
       notify(state, { kind: 'item', id: item.id, value: el.value }, el);
     }
   });
@@ -156,12 +158,14 @@ export function mountInlineAuthor(root, { read, onEdit = () => {}, onPick }) {
     else if (el.hasAttribute?.('data-ia-item') && state.draft.d.sort) arrangeChoices(state);
   });
 
-  listen('change', event => {
-    const el = event.target;
-    if (!el.hasAttribute?.('data-ia-pick')) return;
+  listen('click', event => {
+    const button = event.target.closest?.('[data-ia-pick]');
     const state = active();
-    if (hasChoices(state) && state.canPick !== false && !el.disabled) {
-      onPick?.(el.dataset.iaPick, el.checked);
+    if (!button || !hasChoices(state) || !onPick) return;
+    const picked = state.type === 'single' || button.getAttribute('aria-pressed') !== 'true';
+    onPick(button.dataset.iaPick, picked);
+    for (const other of root.querySelectorAll('[data-ia-pick]')) {
+      if (state.type === 'single' || other === button) other.setAttribute('aria-pressed', String(other === button && picked));
     }
   });
 

@@ -56,7 +56,10 @@ const example={
  diagram:['Дополните схему обработки заявки',{nodes:nodes().map((n,i)=>({...n,editLabel:i===1,editTarget:i===0}))}],
  branch:['Выберите действия при поступлении заявки',{start:'n1',nodes:[{id:'n1',label:'Данные в заявке неполные. Что делать?',options:[{label:'Запросить уточнение',next:'n2',points:1},{label:'Передать дальше',next:'n3',points:0}]},{id:'n2',label:'Данные получены. Следующий шаг?',options:[{label:'Назначить исполнителя',next:'',points:1},{label:'Оставить без ответа',next:'',points:0}]},{id:'n3',label:'Исполнитель вернул заявку. Что делать?',options:[{label:'Уточнить данные и назначить исполнителя',next:'',points:1},{label:'Закрыть заявку',next:'',points:0}]}]}]
 };
-export const optNames={choiceCount:'Количество ответов',length:'Длина ответа',variable:'Переменная',materials:'Материалы',required:'Заполнять обязательно',hint:'Всплывающая подсказка',visible:'Видимость',validation:'Валидация',comment:'Можно комментировать',attach:'Можно приложить файл'};
+export const optNames={choiceCount:'Лимит',length:'Длина ответа',variable:'Переменная',materials:'Материалы',required:'Заполнять обязательно',hint:'Всплывающая подсказка',visible:'Видимость',validation:'Валидация',comment:'Можно комментировать',attach:'Можно приложить файл'};
+export function choicePresentation(value){
+ return value==='кнопки'||value==='карточки'?'кнопки':'список';
+}
 const hasCount=value=>value!==''&&value!=null;
 export function choiceCountLimits(d){
  const enabled=d.limitChoices??(hasCount(d.min)||hasCount(d.max));
@@ -89,7 +92,7 @@ export function makeConfig(id,level='typical'){
  if(level==='maximum'){
   config.difficulty='сложно';config.points=4;config.rubric='по критериям';
   if('shuffle' in config.d)config.d.shuffle=true;
-  if('presentation' in config.d)config.d.presentation='карточки';
+  if('presentation' in config.d)config.d.presentation='кнопки';
   if(id==='puzzle')config.d.rotate=true;
   if(id==='algorithm'){config.d.nodes[1].condition='Данные полные';config.d.nodes[1].alt='i1';config.d.allowCycles=true}
   if(id==='order')config.d.alternative='Принять заявку | Передать в работу | Проверить данные | Закрыть заявку';

@@ -6,10 +6,21 @@ function typeIcon(id) {
   return id === 'number' ? 'eaaf' : sectionIcons[byId[id].section];
 }
 
+function menuIcon(id) {
+  const part = (inner, style = '') => `<span aria-hidden="true" class="question-type-icon ${style}">${inner}</span>`;
+  if (id === 'single' || id === 'multi') {
+    return part('<i></i><b></b><i></i><b></b>', 'choice-icon choice-icon--' + id);
+  }
+  if (id === 'number' || id === 'text') return part(id === 'number' ? '123' : 'АБ', 'type-sample');
+  const code = {essay:'ec12', file:'ec31', boolean:'eab0'}[id] || typeIcon(id);
+  return part('&#x' + code + ';', 'type-glyph');
+}
+
 export function toolbarType(id) {
   const {name} = byId[id];
-  const icon = typeIcon(id);
-  return `<button type="button" class="tb__btn toolbar-type" data-type-trigger="${id}" aria-label="Тип вопроса: ${name}" aria-haspopup="listbox" aria-expanded="false" title="${name}"><span class="tb__icon" aria-hidden="true">&#x${icon};</span><span class="tb__caption">${name}</span><span class="tb__arrow" aria-hidden="true"></span></button>`;
+  const icon = id === 'number' || id === 'text'
+    ? `<span class="tb__icon" aria-hidden="true">&#x${typeIcon(id)};</span>` : menuIcon(id);
+  return `<button type="button" class="tb__btn toolbar-type" data-type-trigger="${id}" aria-label="Тип вопроса: ${name}" aria-haspopup="listbox" aria-expanded="false" title="${name}">${icon}<span class="tb__caption">${name}</span><span class="tb__arrow" aria-hidden="true"></span></button>`;
 }
 
 export function typePanel(id) {
@@ -75,7 +86,10 @@ export function installTypeNavigation(selectType, openCatalog) {
     trigger.setAttribute('aria-controls', menu.id);
     results.innerHTML = visibleTypes.map(({id, name}) => {
       const selected = id === button.dataset.typeTrigger;
-      return `<button type="button" class="ui-menu__item type-menu-item${selected ? ' selected' : ''}" role="option" aria-selected="${selected}" data-menu-type="${id}"><span class="kit-icon" style="--kit-icon-size:16px" aria-hidden="true">&#x${typeIcon(id)};</span><span>${name}</span></button>`;
+      const icon = ['number','text'].includes(button.dataset.typeTrigger)
+        ? `<span class="kit-icon" style="--kit-icon-size:16px" aria-hidden="true">&#x${typeIcon(id)};</span>`
+        : menuIcon(id);
+      return `<button type="button" class="ui-menu__item type-menu-item${selected ? ' selected' : ''}" role="option" aria-selected="${selected}" data-menu-type="${id}">${icon}<span>${name}</span></button>`;
     }).join('') + '<button type="button" class="ui-menu__item" data-open-bank>Все типы вопросов</button>';
     document.body.append(menu);
     position();

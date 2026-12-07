@@ -1,4 +1,4 @@
-import {byId,manualOnly,optNames,keyList,choiceCountLimits} from './question-catalog.mjs';
+import {byId,manualOnly,optNames,keyList,choiceCountLimits,choicePresentation} from './question-catalog.mjs';
 import {words,orderedChoices,choiceOrder,assessmentCriteria} from './question-model.mjs';
 import {DIFFICULTIES} from './logic.mjs';
 import {
@@ -101,20 +101,13 @@ export function optionSummary(row,path,sub='') {
  return act('row-open',label,'<span>'+h(label)+'</span><small>'+h(sub)+'</small>','bk-summary','data-loc="'+h(path)+'"');
 }
 const orderModes=[['manual','В заданном порядке'],['asc','По алфавиту А–Я'],['desc','По алфавиту Я–А'],['shuffle','Перемешивать варианты']];
-const viewModes=['список','карточки','выпадающий список'];
+const viewModes=['список','кнопки'];
 
 function correctMarker(id,item){
  const single=id==='single',type=single?'radio':'checkbox',label='Правильный ответ: '+(item.label||'Новый вариант');
  const attrs='data-option-key="'+h(item.id)+'"';
  if(!single)return '<span class="choice-key">'+checkbox(label,attrs,item.key)+'</span>';
  return `<label class="choice-key df-radio ${item.key?'is-on':''}"><input type="${type}" name="author-correct-option" ${attrs} aria-label="${h(label)}" ${item.key?'checked':''}><span class="df-radio__box" aria-hidden="true"></span></label>`;
-}
-
-function choiceMoves(d,u,i){
- if(choiceOrder(d)!=='manual')return '';
- const up=act('row-up','Переместить выше','↑','',i===0?'disabled':'');
- const down=act('row-down','Переместить ниже','↓','',i===d.items.length-1?'disabled':'');
- return '<div class="choice-details" '+(u.itemDetails?'':'hidden')+'><div class="bk-move">'+up+down+'</div></div>';
 }
 
 export function choiceOption(id,c,u,item,i){
@@ -129,9 +122,7 @@ export function choiceOption(id,c,u,item,i){
  const variable=u.editVariable||item.variable
   ? input(path+'.variable',item.variable??'','Переменная варианта',{top:true,topLabel:'Переменная'})
   : act('option-variable','Задать переменную варианта',kitGlyph('e971','btn__icon'),'btn btn--ghost btn--style-label btn--icon btn--size-m');
- const moves=choiceMoves(c.d,u,i);
- const more=moves&&act('option-details','Параметры варианта',kitGlyph('eab4','btn__icon'),'btn btn--ghost btn--style-label btn--icon btn--size-m','aria-expanded="'+Boolean(u.itemDetails)+'"');
- return `<div class="choice-option is-editing bk-editor" data-choice-item="${h(item.id)}">${key}<div class="choice-name">${name}${more}</div><div class="choice-fields">${variable}${editControls()}</div>${moves}</div>`;
+ return `<div class="choice-option is-editing bk-editor" data-choice-item="${h(item.id)}">${key}<div class="choice-name">${name}</div><div class="choice-fields">${variable}${editControls()}</div></div>`;
 }
 
 function choiceSettings(id,c,u){
@@ -141,7 +132,7 @@ function choiceSettings(id,c,u){
  const indices=new Map(d.items.map((item,i)=>[item,i]));
  const items=orderedChoices(d).map(item=>choiceOption(id,c,u,item,indices.get(item))).join('');
  const group='<div class="choice-list" role="'+(id==='single'?'radiogroup':'group')+'" aria-label="Правильные варианты">'+items+'</div>';
- const view=field(u,'Вид','d.presentation',d.presentation,'select',viewModes);
+ const view=field(u,'Вид','d.presentation',choicePresentation(d.presentation),'select',viewModes);
  let limits='';
  if(id==='multi'&&choiceCountLimits(d)){
   const min=input('d.min',d.min,'Минимум ответов',{inputmode:'numeric',width:48,placeholder:'от'});

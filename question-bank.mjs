@@ -23,11 +23,12 @@ export function mountBank(onLegacy,attachments){
  let id='number',level='typical',view='unanswered',context='isolated',session,editCopy,editNew=false,ink='#245e9c',armed='',pg=true,opts=false,showHint=false,error='',feedback='',recording=null,runId=0,condition=true,returnFocus,drag='',nodeDrag='',tempLine=null,mediaEpoch=0;
  const tracked=f=>{const url=URL.createObjectURL(f);urls.add(url);return url};
  const get=()=>session,c=()=>get().config,a=()=>get().answer;
- let materialPlace='',choice='',iconQuery='',iconCategory='featured',itemDetails=false,editVariable=false,keyUndo=null,originalNeighbors=null;
+ let questions;
+ let materialPlace='',choice='',iconQuery='',iconCategory='featured',editVariable=false,keyUndo=null;
  const dirty=()=>JSON.stringify(c())!==JSON.stringify(session.saved);
- const locked=()=>view!=='unanswered',u=()=>({view,materialPlace,materialMenu:materialPlace?attachments.menu(materialPlace!=='card'):'',armed,ink,edit:session.edit,opts,recording,error,choice,itemDetails,editVariable,dirty:dirty(),iconQuery,iconCategory});
+ const locked=()=>view!=='unanswered',u=()=>({view,materialPlace,materialMenu:materialPlace?attachments.menu(materialPlace!=='card'):'',armed,ink,edit:session.edit,opts,recording,error,choice,editVariable,dirty:dirty(),iconQuery,iconCategory});
  const inlineAuthor=mountInlineAuthor($('.bk-preview'),{
-  read:()=>({seed:session?.answer?.seed,enabled:!!session&&!frame.hidden&&!locked()&&!session.deleted,draft:session?.config,type:id,selected:session?.answer?.sels,canPick:!locked()&&session?.config.d.presentation!=='выпадающий список'}),
+  read:()=>({seed:session?.answer?.seed,enabled:!!session&&!frame.hidden&&!locked()&&!session.deleted,draft:session?.config,type:id,selected:session?.answer?.sels}),
   onEdit(change){
    if(change.kind==='item'&&session.edit.startsWith('d.items.')&&getPath(c(),session.edit)?.id===change.id&&editCopy)editCopy.label=change.value;
    error='';feedback='';
@@ -37,14 +38,15 @@ export function mountBank(onLegacy,attachments){
    if(index>=0)syncInlineChoice(c().d.items[index],index);
    $('.bk-settings .field-error')?.remove();
    const reset=$('.bk-settings .pe__reset');if(reset)reset.disabled=!dirty();
-   const list=$('[data-choice-list]');if(list){
-    const select=learner(id,c(),a(),u()),fragment=document.createElement('template');fragment.innerHTML=select;list.replaceChildren(...Array.from(fragment.content.querySelector('[data-choice-list]').children));
-   }
    const check=$('[data-b="check"]');if(check)check.disabled=!!problem(id,c());
    const status=$('.bk-actions .status');if(status)status.remove();
   },
-  onPick(key,checked){a().sels=id==='single'?[key]:checked?[...new Set([...a().sels,key])]:a().sels.filter(x=>x!==key);changed()}
+  onPick:pickAnswer
  });
+ function pickAnswer(key,checked){
+  a().sels=id==='single'?[key]:checked?[...new Set([...a().sels,key])]:a().sels.filter(x=>x!==key);
+  changed();
+ }
  function syncInlineChoice(item,index){
   const list=$('.choice-list');
   if(!list)return;
@@ -74,8 +76,25 @@ export function mountBank(onLegacy,attachments){
   if(push){const url=new URL(location.href);url.searchParams.delete('catalog');url.searchParams.delete('type');history.pushState({...history.state,widgetType:next},'',url)}
   const old=legacy.has(id);original.hidden=!old;frame.hidden=old;
   if(old){onLegacy(id);return}
-  const k=id+'-'+level;if(!profiles.has(k)){const config=makeConfig(id,level);profiles.set(k,{config,saved:clone(config),answer:blank(id,config),edit:'',comment:false,deleted:false})}
-  session=profiles.get(k);pg=true;view='unanswered';condition=true;render();
+  const k=id+'-'+level;
+  if(!profiles.has(k)){const first=createQuestion(level);profiles.set(k,{items:[first],active:first})}
+  questions=profiles.get(k);session=questions.active;pg=true;view='unanswered';condition=true;render();
+ }
+ function createQuestion(example){
+  const config=makeConfig(id,example);
+  return {config,saved:clone(config),answer:blank(id,config),edit:'',comment:false,deleted:false};
+ }
+ function activateQuestion(next){
+  if(session.edit){
+   const row=getPath(c(),session.edit);
+   if(editNew&&!String(row?.label??row?.name??'').trim())cancelRow();else collapse();
+  }
+  clearTransient();questions.active=session=next;pg=true;view='unanswered';condition=true;render();
+  $('.bk-preview [data-ia-field="title"]')?.focus();
+ }
+ function inactiveQuestion(question,index){
+  const title=question.deleted?'Виджет удалён':question.config.title||'Вопрос';
+  return act('activate-question',title,'<strong>'+h(title)+'</strong>'+(question.config.description?'<span>'+h(question.config.description)+'</span>':''),'widget wg inactive-question','data-i="'+index+'"');
  }
  function catalogOpen(){
   if(dialog.open)return;returnFocus=document.activeElement;
@@ -107,11 +126,14 @@ export function mountBank(onLegacy,attachments){
  if(view==='reference'&&!valid){const ref=reference(id,cfg.d,demoAnswer(id,cfg,ans.seed));if(ref||id==='puzzle')result+='<div class="bk-reference"><small>Эталон</small>'+(id==='puzzle'?'<img src="'+h(cfg.d.image)+'" alt="Собранный пазл">':h(ref))+'</div>'}
  }
  let editor='';try{const choices=inlineAuthor.choices();
- editor=choices==null?learner(id,cfg,ans,s):(cfg.d.presentation==='выпадающий список'?learner(id,cfg,ans,s):'')+choices}catch{editor='<div class="field-error">Проверьте параметры вопроса.</div>'}
- card='<article class="widget wg"><div class="wg__content widget-content"><h2 class="widget-title">'+(inlineAuthor.field('title') ?? ('<span class="question-label '+(!cfg.title?'question-placeholder':'')+'">'+h(titleText(id,cfg,ans)||'Текст вопроса')+'</span>'))+(cfg.opts.includes('required')?'<sup class="required-star">*</sup>':'')+(cfg.opts.includes('hint')?act('hint','Подсказка','ⓘ','hint-btn'):'')+'</h2>'+(showHint?'<div class="bk-muted">'+h(cfg.hint)+'</div>':'')+(inlineAuthor.field('description') ?? (cfg.description?'<div class="widget-description">'+h(cfg.description)+'</div>':''))+(cfg.opts.includes('materials')?cfg.materials.map(f=>'<a class="bk-material" href="'+h(f.url)+'" target="_blank" rel="noopener">'+h(f.name)+'</a>').join(''):'')+editor+
+ editor=choices??learner(id,cfg,ans,s)}catch{editor='<div class="field-error">Проверьте параметры вопроса.</div>'}
+ const decorating=!locked(),handles=decorating?['up','left','right'].map(side=>'<span aria-hidden="true" class="wg__plus wg__plus--'+side+'"></span>').join('')+act('add-question','Добавить вопрос','<span aria-hidden="true">+</span> вопрос','question-add'): '';
+ card='<article class="widget wg'+(decorating?' is-active':'')+'">'+handles+'<div class="wg__content widget-content"><h2 class="widget-title">'+(inlineAuthor.field('title') ?? ('<span class="question-label '+(!cfg.title?'question-placeholder':'')+'">'+h(titleText(id,cfg,ans)||'Текст вопроса')+'</span>'))+(cfg.opts.includes('required')?'<sup class="required-star">*</sup>':'')+(cfg.opts.includes('hint')?act('hint','Подсказка','ⓘ','hint-btn'):'')+'</h2>'+(showHint?'<div class="bk-muted">'+h(cfg.hint)+'</div>':'')+(inlineAuthor.field('description') ?? (cfg.description?'<div class="widget-description">'+h(cfg.description)+'</div>':''))+(cfg.opts.includes('materials')?cfg.materials.map(f=>'<a class="bk-material" href="'+h(f.url)+'" target="_blank" rel="noopener">'+h(f.name)+'</a>').join(''):'')+editor+
  '<div class="bk-extra">'+(!locked()&&cfg.opts.includes('comment')?act('comment','Комментировать',glyph('e65d'),'bk-link'):'')+(!locked()&&cfg.opts.includes('attach')?upload('Приложить файл','extras','*/*',true):'')+'</div>'+
  (cfg.opts.includes('comment')&&(ans.comment||session.comment)?'<textarea class="answer-comment" rows="2" placeholder="Комментарий" aria-label="Комментарий" data-comment '+(locked()?'readonly':'')+'>'+h(ans.comment)+'</textarea>':'')+(cfg.opts.includes('attach')?ans.attachments.map(f=>'<a class="bk-material" href="'+h(f.url)+'" target="_blank" rel="noopener">'+h(f.name)+'</a>').join(''):'')+result+'</div></article>'}
- $('.bk-preview').innerHTML='<div class="widget-size">'+(context==='assignment'?'<div class="test-context"><div class="context-top">Контрольная работа · Раздел 1</div><div class="context-name">Проверка знаний</div></div>':'')+'<div class="widget-toolbar tb tb--style-info">'+button('close-pg','Свернуть настройки',glyph('e9a9'))+toolbarType(id)+button('settings','Настроить',glyph('e75d'))+button('delete','Удалить виджет',glyph('eb72'),'tb__btn--delete')+'</div>'+card+'</div>';
+ const toolbar='<div class="widget-toolbar tb tb--style-info">'+button('close-pg','Свернуть настройки',glyph('e9a9'))+toolbarType(id)+button('settings','Настроить',glyph('e75d'))+button('delete','Удалить виджет',glyph('eb72'),'tb__btn--delete')+'</div>';
+ const stack=questions.items.map((q,i)=>q===session?'<div>'+toolbar+card+'</div>':inactiveQuestion(q,i)).join('');
+ $('.bk-preview').innerHTML='<div class="widget-size">'+(context==='assignment'?'<div class="test-context"><div class="context-top">Контрольная работа · Раздел 1</div><div class="context-name">Проверка знаний</div></div>':'')+'<div class="question-stack">'+stack+'</div></div>';
  if(locked())for(const el of $('.bk-preview').querySelectorAll('.bk-entry input,.bk-entry select,.bk-entry textarea,.bk-entry button'))if(!['step-prev','step-next'].includes(el.dataset.b))el.disabled=true;
  $('.bk-actions').innerHTML='<div class="demo-actions">'+act('check','Проверить ответ','Проверить ответ','btn btn--outlined btn--style-primary btn--size-xl',session.deleted||hidden||valid?'disabled':'')+act('clear','Очистить','Очистить','btn btn--outlined btn--style-default btn--size-xl')+(feedback?'<span class="status" role="status">'+h(feedback)+'</span>':'')+(review?'<div class="bk-review">'+review+'</div>':'')+'</div>';draw();
  }
@@ -151,17 +173,10 @@ export function mountBank(onLegacy,attachments){
    const parts=session.edit.split('.'),i=Number(parts.pop());getPath(c(),parts.join('.')).splice(i,1);
   }else if(editCopy){
    putPath(c(),session.edit,clone(editCopy));
-   if(originalNeighbors){
-    const arr=c().d.items,i=arr.findIndex(item=>item.id===editCopy.id);
-    const [item]=arr.splice(i,1);
-    const next=arr.findIndex(row=>row.id===originalNeighbors.next),prev=arr.findIndex(row=>row.id===originalNeighbors.prev);
-    const position=next>=0?next:prev>=0?prev+1:Math.min(originalNeighbors.index,arr.length);
-    arr.splice(position,0,item);
-   }
   }
   collapse();
  }
- function collapse(){session.edit='';editCopy=null;editNew=false;itemDetails=false;editVariable=false;keyUndo=null;originalNeighbors=null}
+ function collapse(){session.edit='';editCopy=null;editNew=false;editVariable=false;keyUndo=null}
  function edit(path,added=false){
   if(!added)cancelRow();
   session.edit=path;editCopy=clone(getPath(c(),path));editNew=added;editVariable=Boolean(editCopy.variable);
@@ -235,9 +250,7 @@ export function mountBank(onLegacy,attachments){
  if(el.dataset.path){if(!commitProp(el))return;if(el.tagName==='SELECT'||el.type==='checkbox')render();else {left();side()}return}
  if(el.dataset.colkey){const key=el.dataset.colkey,prev=keyList(getPath(c(),key));const next=el.checked?(c().d.multiple?[...new Set([...prev,el.value])]:[el.value]):prev.filter(v=>v!==el.value);putPath(c(),key,next.join(','));resetRuntime();render();return}
  if(locked())return;
- if(el.dataset.pick){const k=el.dataset.pick;a().sels=id==='single'?[k]:el.checked?[...new Set([...a().sels,k])]:a().sels.filter(x=>x!==k);changed()}
- else if(el.hasAttribute('data-choice-list')){a().sels=[...el.selectedOptions].map(o=>o.value).filter(Boolean);changed()}
- else if(el.dataset.matrix){const k=el.dataset.matrix,list=a().map[k]||[];a().map[k]=c().d.multiple?(el.checked?[...new Set([...list,el.value])]:list.filter(t=>t!==el.value)):[el.value];changed()}
+ if(el.dataset.matrix){const k=el.dataset.matrix,list=a().map[k]||[];a().map[k]=c().d.multiple?(el.checked?[...new Set([...list,el.value])]:list.filter(t=>t!==el.value)):[el.value];changed()}
  else if(el.hasAttribute('data-coordinate')){const k=armed||c().d.zones[0]?.id,p=[...(a().map[k]||[50,50])];if(!validNumber(fieldRule(el),el.value))return;p[el.dataset.coordinate]=Number(el.value.replace(',','.'));a().map[k]=p;changed();left()}
  else if(el.dataset.ans){updateAnswer(el);if(['match','tree','diagram','algorithm'].includes(id))left()}
  });
@@ -346,6 +359,11 @@ export function mountBank(onLegacy,attachments){
  }
  if(!action){const map=e.target.closest('[data-map]'),zone=e.target.closest('[data-zone-edit]');if(map&&!locked())placeMap(map,e,armed);if(zone){const z=c().d.zones[zone.dataset.zoneEdit];[z.x,z.y]=coord(zone,e).map(n=>Math.round(n*100));resetRuntime();render()}return}
  switch(action){
+ case 'add-question':{
+  const fresh=createQuestion('first'),index=questions.items.indexOf(session);
+  questions.items.splice(index+1,0,fresh);activateQuestion(fresh);return;
+ }
+ case 'activate-question':activateQuestion(questions.items[i]);return;
  case 'settings':pg=true;right();return;case 'close-pg':choice='';opts=false;pg=false;right();return;
  case 'level':level=v;openType(id,false);return;case 'context':context=v;left();side();return;
  case 'view':if(v==='unanswered'){view=v;feedback='';render();return}if(problem(id,c())){error=problem(id,c());right();return}
@@ -373,11 +391,11 @@ export function mountBank(onLegacy,attachments){
   editVariable=true;right();
   $('input[data-path="'+CSS.escape(session.edit+'.variable')+'"]')?.focus({preventScroll:true});return;
  }
- case 'option-details':itemDetails=!itemDetails;right();$('[data-b="option-details"]')?.focus({preventScroll:true});return;
  case 'drop-choice':{
   const openId=session.edit.startsWith('d.items.')?getPath(c(),session.edit)?.id:null;
   c().d.items=c().d.items.filter(item=>item.id!==k);
-  if(openId)session.edit='d.items.'+c().d.items.findIndex(item=>item.id===openId);
+  if(openId===k)collapse();
+  else if(openId)session.edit='d.items.'+c().d.items.findIndex(item=>item.id===openId);
   error='';resetAfterDraftChange();render();return;
  }
  case 'row-open':{
@@ -403,12 +421,8 @@ export function mountBank(onLegacy,attachments){
   if(action==='row-remove')arr.splice(n,1);
   else {
    const j=n+(action==='row-up'?-1:1);if(j<0||j>=arr.length)return;
-   const choiceItem=(id==='single'||id==='multi')&&arr===c().d.items;
-   if(choiceItem&&!originalNeighbors)originalNeighbors={index:n,prev:arr[n-1]?.id,next:arr[n+1]?.id};
    [arr[n],arr[j]]=[arr[j],arr[n]];
-   if(choiceItem){
-    session.edit='d.items.'+j;render();$('[data-b="'+action+'"]:not(:disabled)')?.focus({preventScroll:true});return;
-   }
+
   }
   collapse();resetAfterDraftChange();render();return;
  }
@@ -420,7 +434,7 @@ export function mountBank(onLegacy,attachments){
  case 'step-next':case 'step-prev':{if(!locked()&&action==='step-next'&&!String(a().map[c().d.steps[a().step].id]??'').trim()){feedback='Ответьте на текущий шаг.';left();return}a().step=bounded(a().step+(action==='step-next'?1:-1),0,c().d.steps.length-1);left();return}
  }
  if(locked())return;
- switch(action){case 'value':a().value=v;changed();break;
+ switch(action){case 'pick-answer':pickAnswer(k,!a().sels.includes(k));break;case 'value':a().value=v;changed();break;
  case 'highlight':a().sels=a().sels.includes(k)?a().sels.filter(v=>v!==k):[...a().sels,k];changed();break;
  case 'arm':armed=k;break;case 'tile':if(armed!==''&&armed!==String(i)){exchange(Number(armed),i);return}armed=String(i);break;
  case 'rotate':if(armed!==''){const piece=a().order[Number(armed)];a().turns[piece]=((a().turns[piece]||0)+1)%4;changed()}break;
@@ -459,7 +473,7 @@ export function mountBank(onLegacy,attachments){
  }
  window.addEventListener('popstate',fromUrl);fromUrl();
  return used=>{
-  for(const profile of profiles.values())for(const config of [profile.config,profile.saved])
+  for(const group of profiles.values())for(const question of group.items)for(const config of [question.config,question.saved])
    for(const material of config.materials)used.add(material.url);
  };
 }

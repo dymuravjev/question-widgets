@@ -70,7 +70,7 @@ test('Общие панели всех типов используют этал�
  }
 });
 test('Ввод автора изменяет черновик. Выбор ученика, Enter и Tab не дублируют варианты',()=>{
- const listeners=new Map(),root={ownerDocument:{},addEventListener:(type,fn)=>listeners.set(type,fn)};
+ const listeners=new Map(),root={ownerDocument:{},querySelectorAll:()=>[],addEventListener:(type,fn)=>listeners.set(type,fn)};
  const draft=makeConfig('single','first'),changes=[],answers=[],state={type:'single',draft,enabled:true,selected:[]};
  const inline=mountInlineAuthor(root,{read:()=>state,onEdit:change=>changes.push(change),onPick:id=>answers.push(id)});
  const row={insertAdjacentHTML(){},querySelector(){return {setAttribute(){}}}};
@@ -85,7 +85,7 @@ test('Ввод автора изменяет черновик. Выбор уче
  assert.deepEqual(draft.d.items.map(i=>i.label),['Вариант 1','Enter','Tab']);
  const renamed=control({iaItem:draft.d.items[1].id});renamed.value='Обувь';listeners.get('input')({target:renamed});
  assert.equal(draft.d.items[1].label,'Обувь');
- const pick=control({iaPick:draft.d.items[1].id});pick.checked=true;listeners.get('change')({target:pick});
+ const pick={dataset:{iaPick:draft.d.items[1].id},getAttribute:()=>null};listeners.get('click')({target:{closest:()=>pick}});
  assert.deepEqual(answers,[draft.d.items[1].id]);assert.equal(changes.length,4);
  state.enabled=false;assert.equal(inline.choices(),null);assert.equal(inline.field('title'),null);
 });
@@ -294,4 +294,23 @@ test('Утверждение использует редактор правил�
  assert.equal(grade('boolean',c,answer).ratio,0);
  answer.value=c.d.truth;
  assert.equal(grade('boolean',c,answer).ratio,1);
+});
+
+test('Виды выбора, включая ранее сохранённые значения, дают один набор вариантов',()=>{
+ for(const id of ['single','multi']){
+  const c=makeConfig(id),state={type:id,draft:c,enabled:true};
+  const inline=mountInlineAuthor({addEventListener(){}},{read:()=>state});
+  for(const [old,wrap] of [['список',false],['выпадающий список',false],['карточки',true],['кнопки',true]]){
+   c.d.presentation=old;
+   const editor=inline.choices(),submitted=learner(id,c,demoAnswer(id,c),{view:'readonly'});
+   assert.equal(editor.includes('ia-buttons'),wrap);
+   assert.equal(submitted.includes('ia-buttons'),wrap);
+   assert.doesNotMatch(editor+submitted,/<select|type="(?:radio|checkbox)"/);
+   assert.equal((editor.match(/class="ia-remove"/g)||[]).length,c.d.items.length);
+   const html=author(id,c,{edit:'d.items.0',choice:'d.presentation'});
+   assert.doesNotMatch(html,/data-b="(?:option-details|row-up|row-down)"|data-value="(?:карточки|выпадающий список)"/);
+   assert.match(html,/data-value="кнопки"/);
+  }
+  inline.destroy();
+ }
 });

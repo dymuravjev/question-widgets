@@ -157,7 +157,7 @@ export function pgOutcomeIcon(item,i,{id='outcome-color-'+i,open=false,query='',
 // Keep both levels visible side by side. When the viewport cannot fit their widths,
 // the source list occupies one panel and its heading returns to the parent list.
 function placeSourceSubmenu(wrap,main,sub,row,place){
- const margin=8,gap=8,edge=window.innerWidth-12;
+ const margin=8,gap=0,edge=window.innerWidth-12;
  const parent=main.getBoundingClientRect(),width=sub.getBoundingClientRect().width;
  const single=parent.width+gap+width>edge-margin;
  wrap.classList.toggle('source-menu-single',single);

@@ -1,12 +1,16 @@
 import {essayCounter,hasEssayLimit} from './text-length.mjs';
 import {h,act,upload} from './question-author.mjs';
-import {splitList,keyList} from './question-catalog.mjs';
+import {splitList,keyList,choicePresentation} from './question-catalog.mjs';
 import {generate,shuffled,orderedChoices,words,cells} from './question-model.mjs';
 export const sel=(label,path,value,opts)=>'<select aria-label="'+h(label)+'" data-ans="'+h(path)+'"><option value="">Выберите</option>'+opts.map(o=>{const [v,s]=Array.isArray(o)?o:[o,o];return '<option value="'+h(v)+'" '+(String(value)===String(v)?'selected':'')+'>'+h(s)+'</option>'}).join('')+'</select>';
 const input=(label,path,value,placeholder='Ответ',type='text')=>'<input type="text" '+(type==='number'?'inputmode="decimal" ':'')+'data-ans="'+h(path)+'" value="'+h(value)+'" placeholder="'+h(placeholder)+'" aria-label="'+h(label)+'">';
 const area=(label,path,value,placeholder,extra='')=>'<textarea rows="4" '+extra+' data-ans="'+h(path)+'" placeholder="'+h(placeholder)+'" aria-label="'+h(label)+'">'+h(value)+'</textarea>';
 const listFile=(files,id)=>files.map((f,i)=>'<div class="bk-file"><a href="'+h(f.url)+'" target="_blank" rel="noopener">'+h(f.name)+'</a>'+act('remove-file','Убрать файл','×','bk-remove','data-i="'+i+'"')+(id==='audio'||id==='video'?'<'+id+' controls preload="metadata" src="'+h(f.url)+'"></'+id+'>':'')+'</div>').join('');
-const multiChoice=(id,items,a,kind)=>items.map(o=>'<label class="bk-option '+(kind==='карточки'?'tile':'')+'"><input type="'+(id==='multi'?'checkbox':'radio')+'" name="bk-choice" data-pick="'+h(o.id)+'" '+(a.sels.includes(o.id)?'checked':'')+'>'+h(o.label)+'</label>').join('');
+function choiceButtons(items,a,presentation,locked){
+ const wrap=choicePresentation(presentation)==='кнопки'?' ia-buttons':'';
+ const buttons=items.map(item=>act('pick-answer',item.label,h(item.label),'ia-answer','data-id="'+h(item.id)+'" aria-pressed="'+a.sels.includes(item.id)+'"'+(locked?' disabled':''))).join('');
+ return '<div class="ia-choices'+wrap+'" role="group" aria-label="Варианты ответа">'+buttons+'</div>';
+}
 const txt=(k,mark='')=>'<span class="bk-muted">'+h(k)+'</span>'+mark;
 export const titleText=(id,c,a)=>id==='calculated'?c.title.replace(/\{(\w+)\}/g,(m,k)=>generate(c.d,a.seed)[k]??m):c.title;
 export const objectImg=(z,i)=>z.image||'./question-media/'+(i%2?'cabinet':'screen')+'.png';
@@ -44,8 +48,7 @@ export function learner(id,c,a,u){
  }
  }else if(id==='single'||id==='multi'){
  const items=orderedChoices(d,a.seed);
- if(d.presentation==='выпадающий список')body='<select aria-label="Варианты ответа" data-choice-list '+(id==='multi'?'multiple size="'+Math.min(5,items.length)+'"':'')+'>'+(id==='single'?'<option value="">Выберите</option>':'')+items.map(o=>'<option value="'+h(o.id)+'" '+(a.sels.includes(o.id)?'selected':'')+'>'+h(o.label)+'</option>').join('')+'</select>';
- else body=multiChoice(id,items,a,d.presentation);
+ body=choiceButtons(items,a,d.presentation,lock);
  }else if(id==='boolean'||id==='scale'){const values=id==='boolean'?['верно','неверно']:Array.from({length:Math.max(0,Math.min(21,d.max-d.min+1))},(_,i)=>String(Number(d.min)+i));body='<div class="bk-tools">'+values.map(v=>act('value',v,h(v),'bk-token '+(a.value===v?'chosen':''),'data-value="'+h(v)+'" aria-pressed="'+(a.value===v)+'"')).join('')+'</div>'+(id==='scale'?'<div class="bk-pair bk-muted">'+h(d.low)+'<span>'+h(d.high)+'</span></div>':'');
  }else if(id==='calculated'){body='<div class="bk-inline">'+input('Числовой ответ','value',a.value,'Введите число','number')+txt(d.unit)+'</div>';
  }else if(id==='matrix'||id==='table'){
