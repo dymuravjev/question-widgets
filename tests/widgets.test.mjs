@@ -314,3 +314,18 @@ test('Виды выбора, включая ранее сохранённые з
   inline.destroy();
  }
 });
+
+test('Условие видно под критерием ручной оценки, пустой комментарий не выводится',()=>{
+ const c=makeConfig('essay');
+ c.criteria[1].condition='Указать <этап> & срок';
+ c.criteria[0].condition='  ';
+ c.rubric='по критериям';
+ const html=author('essay',c);
+ assert.match(html,/class="criterion-comment" id="bank-criterion-condition-1">Указать &lt;этап&gt; &amp; срок</);
+ assert.doesNotMatch(html,/bank-criterion-condition-0/);
+ c.rubric='целостно';
+ assert.doesNotMatch(author('essay',c),/class="criterion-comment"/);
+ const automatic=makeConfig('multi');
+ automatic.rubric='по критериям';
+ assert.doesNotMatch(author('multi',automatic),/class="criterion-comment"/);
+});

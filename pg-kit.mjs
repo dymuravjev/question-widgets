@@ -49,10 +49,13 @@ export function panelHeader(title,{reset,save,cancel,dirty=true}){
  return `<div class="pg-header pe__head"><h2 class="pe__name pe__name--static">${esc(title)}</h2><div class="pe__cmds"><button type="button" class="btn btn--link btn--style-label btn--icon btn--size-m pe__reset" ${reset} title="Сбросить несохранённые изменения" aria-label="Сбросить несохранённые изменения" ${dirty?'':'disabled'}>${glyph('e62c','btn__icon')}</button><button type="button" class="btn btn--filled btn--style-success btn--icon btn--size-m pe__done" ${save} title="Сохранить" aria-label="Сохранить настройки">${glyph('e75e','btn__icon')}</button>${closeButton(cancel,'Закрыть настройки','pe__close')}</div></div>`;
 }
 
-export function criterionSummary(indicatorHtml,name,percent,attrs='',percentId=''){
- const description=percentId?` aria-describedby="${esc(percentId)}"`:'';
+export function criterionSummary(indicatorHtml,name,percent,attrs='',percentId='',note=null){
+ const hasNote=Boolean(note?.text?.trim());
+ const references=[percentId,hasNote&&note.id].filter(Boolean).join(' ');
+ const description=references?` aria-describedby="${esc(references)}"`:'';
  const id=percentId?` id="${esc(percentId)}"`:'';
- return `<button type="button" class="criterion-head criterion-summary" ${attrs} aria-expanded="false"${description}>${indicatorHtml}<span class="criterion-pair"><span class="criterion-name">${esc(name)}</span>${criterionDivider}<span class="criterion-value"${id}>${esc(percent)}%</span></span></button>`;
+ const comment=hasNote?`<span class="criterion-comment" id="${esc(note.id)}">${esc(note.text)}</span>`:'';
+ return `<button type="button" class="criterion-head criterion-summary" ${attrs} aria-expanded="false"${description}>${indicatorHtml}<span class="criterion-pair"><span class="criterion-name">${esc(name)}</span>${criterionDivider}<span class="criterion-value"${id}>${esc(percent)}%</span></span>${comment}</button>`;
 }
 
 // Measure the real inline text baseline; font sizes and line heights differ between trigger and list.

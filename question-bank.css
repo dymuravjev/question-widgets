@@ -128,7 +128,26 @@
 .bank .pg .essay-length-range .mode-link{color:var(--text-label_text-color)}
 
 .bank .pg .criterion-section .outcome-list{gap:8px}
-.bank .pg .criterion-section .criterion-summary{min-height:24px}
+.bank .pg .outcome-section :is(.criterion-summary,.criterion-detail-name,.criterion-new) {
+  grid-template-rows: 24px;
+  min-height: 24px;
+  row-gap: 0;
+  align-content: start;
+}
+.bank .pg .criterion-comment {
+  grid-column: 2;
+  min-width: 0;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  white-space: pre-line;
+  font-size: 12px;
+  font-weight: 400;
+  line-height: 16px;
+  color: var(--text-label_text-color);
+}
 .bank .pg-scroll{scrollbar-gutter:stable}
 .bank .pg :is(.essay-length-range,.choice-count-range) + .remove-prop{margin-left:4px}
 .bank .pg .pg-cell:has(.essay-length-range,.choice-count-range){display:flex;align-items:baseline}

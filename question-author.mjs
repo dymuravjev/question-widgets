@@ -211,7 +211,10 @@ function assessment(id,c,u) {
   const endpoints=assessmentCriteria(id,{...c,mode:'автоматическая',rubric:'целостно'});
   const list=assessmentCriteria(id,c).map(k=>{
     const i=c.criteria.indexOf(k),path='criteria.'+i;
-    return u.edit===path?outcomeEditor(u,k,i,byCriteria,endpoints.includes(k)):criterionSummary(criterionIcon(k),k.name,k.percent,'data-b="row-open" data-loc="'+path+'" aria-label="Редактировать '+h(k.name)+'"');
+    if(u.edit===path)return outcomeEditor(u,k,i,byCriteria,endpoints.includes(k));
+    const attrs='data-b="row-open" data-loc="'+path+'" aria-label="Редактировать '+h(k.name)+'"';
+    const note=byCriteria?{id:'bank-criterion-condition-'+i,text:k.condition}:null;
+    return criterionSummary(criterionIcon(k),k.name,k.percent,attrs,'',note);
   }).join('');
   const entry=byCriteria&&!c.criteria.some(k=>!k.name)?'<div class="criterion-head criterion-new">'+act('criterion-add','Добавить критерий','<span class="criterion-empty-icon" aria-hidden="true"></span>','outcome-color-trigger')+pgInput('newCriterion',{attr:'data-new-criterion',label:'Название нового критерия',placeholder:'Название критерия'})+'</div>':'';
   const outcomes='<section class="outcome-section '+(byCriteria?'criterion-section':'')+'"><div class="checking-header outcome-header"><span class="pe__label outcome-label">Оценка</span>'+rubric+'</div><div class="outcome-list">'+list+entry+'</div></section>';
