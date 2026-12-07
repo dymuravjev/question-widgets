@@ -142,7 +142,7 @@ function choiceSettings(id,c,u){
   const range='<div class="choice-count-range">'+min+'<span aria-hidden="true">–</span>'+max+'</div>';
   limits=propertyRow('Количество ответов',range+removeOption('choiceCount'));
  }
- return cloud(header+group,'choice-settings')+(view||mode||limits?cloud(mode+propertyRows(view+limits),'choice-view'):'');
+ return cloud(header+group,'choice-settings')+(view||mode||limits?cloud(propertyRows(view,mode,limits),'choice-view'):'');
 }
 
 function group(id,c,u,[title,key,schema]){
@@ -239,9 +239,11 @@ function typeSettings(id,c,u) {
   if(optionChoice(id))return choiceSettings(id,c,u);
   if(id==='boolean'){
    const truth=select(u,'d.truth',c.d.truth,'Правильный ответ',truthButtons(c.d));
-   const labels=c.d.labels?cloud(heading(optNames.labels,removeOption('labels'))+propertyRows(
-    field(u,'Верно','d.labels.0',c.d.labels[0])+field(u,'Неверно','d.labels.1',c.d.labels[1]))):'';
-   return cloud('<div class="checking-header">'+heading('Правильный ответ')+truth+'</div>','answer-card')+labels;
+   const labels=c.d.labels?'<div class="truth-labels">'+
+    floating('d.labels.0',c.d.labels[0],'Верно')+
+    floating('d.labels.1',c.d.labels[1],'Неверно')+
+    removeOption('labels')+'</div>':'';
+   return cloud('<div class="checking-header">'+heading('Правильный ответ')+truth+'</div>'+labels,'answer-card');
   }
   let fields='', extras='';
   if(id==='essay')return hasEssayLimit(c.d)?essaySettings(c.d,u):'';

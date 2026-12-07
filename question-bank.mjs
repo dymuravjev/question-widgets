@@ -103,7 +103,7 @@ export function mountBank(onLegacy,attachments){
  }
  dialog.addEventListener('click',e=>{e.stopPropagation();if(e.target.closest('[data-close]')||e.target===dialog){dialog.close();return}const b=e.target.closest('[data-type]');if(b)openType(b.dataset.type)});
  dialog.addEventListener('close',()=>{if(returnFocus?.isConnected&&returnFocus.getClientRects().length)returnFocus.focus()});
- const closeTypeMenu=installTypeNavigation(openType, catalogOpen);
+ const closeTypeMenu=installTypeNavigation(openType);
  function draw(){
   const el=$('.bk-draw');if(!el)return;const ctx=el.getContext('2d');ctx.clearRect(0,0,el.width,el.height);
   for(const line of [...a().drawing,...(tempLine?[tempLine]:[])]){if(!line.points.length)continue;ctx.strokeStyle=line.color;ctx.fillStyle=line.color;ctx.lineWidth=el.width/170;ctx.lineJoin='round';ctx.lineCap='round';ctx.beginPath();

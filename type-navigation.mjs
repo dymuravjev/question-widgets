@@ -45,7 +45,7 @@ export function restoreTypePanel(root) {
   list.addEventListener('scroll', () => { if (list.clientHeight) panelOffset = list.scrollTop; }, {passive: true});
 }
 
-export function installTypeNavigation(selectType, openCatalog) {
+export function installTypeNavigation(selectType) {
   const menu = document.createElement('div');
   menu.className = 'toolbar-menu type-menu ui-menu';
   menu.id = 'question-type-menu';
@@ -86,11 +86,11 @@ export function installTypeNavigation(selectType, openCatalog) {
     trigger.setAttribute('aria-controls', menu.id);
     results.innerHTML = visibleTypes.map(({id, name}) => {
       const selected = id === button.dataset.typeTrigger;
-      const icon = ['number','text'].includes(button.dataset.typeTrigger)
+      const icon = id!=='boolean' && ['number','text'].includes(button.dataset.typeTrigger)
         ? `<span class="kit-icon" style="--kit-icon-size:16px" aria-hidden="true">&#x${typeIcon(id)};</span>`
         : menuIcon(id,selected&&button.dataset.multiple==='true');
       return `<button type="button" class="ui-menu__item type-menu-item${selected ? ' selected' : ''}" role="option" aria-selected="${selected}" data-menu-type="${id}">${icon}<span>${name}</span></button>`;
-    }).join('') + '<button type="button" class="ui-menu__item" data-open-bank>Все типы вопросов</button>';
+    }).join('');
     document.body.append(menu);
     position();
     const selected = results.querySelector('[aria-selected="true"]') || results.firstElementChild;
@@ -106,13 +106,6 @@ export function installTypeNavigation(selectType, openCatalog) {
     target?.focus({preventScroll:true});
   }
   document.addEventListener('click', event => {
-    if (menu.contains(event.target) && event.target.closest('[data-open-bank]')) {
-      event.preventDefault();
-      event.stopPropagation();
-      close(true);
-      openCatalog();
-      return;
-    }
     const button = event.target.closest('[data-type-trigger],[data-menu-type],[data-panel-type]');
     if (!button) { if (!menu.contains(event.target)) close(); return; }
     event.preventDefault();
