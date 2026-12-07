@@ -35,7 +35,12 @@ export function learner(id,c,a,u){
  if(id==='essay')body+='<small class="bk-muted" data-word-count>'+words({passage:a.value}).length+' слов · '+h(d.min)+'–'+h(d.max)+'</small>';
  }else if(['file','audio','video'].includes(id)){
  body=listFile(a.files,id);
- if(!lock){body+='<div class="bk-tools">'+(id==='file'||d.source!=='только запись'?upload('Выбрать файл','answer',d.formats,d.count>1):'')+(id!=='file'&&d.source!=='только файл'?act('record',u.recording?'Остановить запись':'Начать запись',u.recording?'■ Остановить':'● Записать','bk-link'):'')+'</div>'+txt(d.formats+' · до '+d.mb+' МБ'+(d.seconds?' · до '+d.seconds+' с':''))}
+ if(!lock){
+  const formats=keyList(d.formats).includes('*')?'':d.formats;
+  const picker=id==='file'||d.source!=='только запись'?upload('Выбрать файл','answer',formats,d.count>1):'';
+  const record=id!=='file'&&d.source!=='только файл'?act('record',u.recording?'Остановить запись':'Начать запись',u.recording?'■ Остановить':'● Записать','bk-link'):'';
+  body+='<div class="bk-tools">'+picker+record+'</div>'+txt((formats||'Любой формат')+' · до '+d.mb+' МБ'+(d.seconds?' · до '+d.seconds+' с':''));
+ }
  }else if(id==='single'||id==='multi'){
  const items=d.shuffle?shuffled(d.items,a.seed):d.items;
  if(d.presentation==='выпадающий список')body='<select aria-label="Варианты ответа" data-choice-list '+(id==='multi'?'multiple size="'+Math.min(5,items.length)+'"':'')+'>'+(id==='single'?'<option value="">Выберите</option>':'')+items.map(o=>'<option value="'+h(o.id)+'" '+(a.sels.includes(o.id)?'selected':'')+'>'+h(o.label)+'</option>').join('')+'</select>';
