@@ -1,4 +1,6 @@
-import {lengthError,essayLengthUnit} from './text-length.mjs';
+import {numberIssue} from './bank-numbers.mjs';
+import {parseNumber} from './logic.mjs';
+import {lengthError,essayLengthUnit,hasEssayLimit} from './text-length.mjs';
 import {validationFormula,visibilityFormula} from './logic.mjs';
 import {byId,manualOnly,norm,splitList,keyList} from './question-catalog.mjs';
 export const bounded=(n,lo,hi)=>Math.max(lo,Math.min(hi,n));
@@ -77,20 +79,24 @@ const between=(v,lo,hi)=>finite(v)&&Number(v)>=lo&&Number(v)<=hi;
 export function assessmentCriteria(id,c) {
  const manual=manualOnly.has(id)||c.mode==='ручная';
  if(manual&&c.rubric==='по критериям')return c.criteria;
- return [100,0].map(percent=>c.criteria.find(k=>Number(k.percent)===percent)).filter(Boolean);
+ return ['correct','incorrect'].map((endpoint,i)=>c.criteria.find(k=>k.endpoint===endpoint)
+  ?? c.criteria.find(k=>!k.endpoint&&Number(k.percent)===(i===0?100:0))).filter(Boolean);
 }
 export function problem(id,c){
  const d=c.d;if(!c.title.trim())return 'Введите текст вопроса.';
  if(!finite(c.points)||c.points<=0)return 'Проверьте баллы сложности.';
  if(c.opts.includes('visible')&&visibilityFormula(c.visibleWhen).error)return 'Проверьте формулу видимости.';
  if(c.opts.includes('validation')&&validationFormula(c.validation,'number',1).error)return 'Проверьте формулу валидации (например, value >= 1).';
- if(assessmentCriteria(id,c).some(k=>!k.name.trim()||!between(k.percent,0,100)))return 'Проверьте названия критериев и проценты.';
+ const activeCriteria=assessmentCriteria(id,c);
+ const numericError=numberIssue(id,'points',c.points,d)||numberIssue(id,'d',d,d)||numberIssue(id,'criteria',activeCriteria,d);
+ if(numericError)return numericError;
+ if(activeCriteria.some(k=>!k.name.trim()||!between(k.percent,0,100)))return 'Проверьте названия критериев и проценты.';
  for(const key of ['items','cols','rows','pairs','gaps','nodes','zones','steps','tests','vars'])if(d[key]&&(!d[key].length||d[key].some(x=>!String(x.label??'').trim())))return 'Заполните названия всех элементов.';
  if(d.items&&d.items.length<2)return 'Добавьте минимум два варианта.';
  if(id==='single'&&d.items.filter(x=>x.key).length!==1||id==='multi'&&!d.items.some(x=>x.key))return 'Отметьте верные варианты.';
  if(id==='multi'&&(!between(d.min,0,d.max)||!between(d.max,1,d.items.length)||!between(d.items.filter(x=>x.key).length,d.min,d.max)))return 'Проверьте лимиты выбора и ключ.';
  if(['file','audio','video'].includes(id)&&(!between(d.count,1,20)||!(d.mb>0)||('seconds' in d&&!(d.seconds>0))||!d.formats.trim()))return 'Проверьте форматы и ограничения файла.';
- if(id==='essay'&&([d.min,d.max].some(n=>n!==''&&n!=null&&(!Number.isSafeInteger(Number(n))||Number(n)<0))||(finite(d.min)&&finite(d.max)&&Number(d.min)>Number(d.max))))return 'Проверьте ограничения объёма.';
+ if(id==='essay'&&hasEssayLimit(d)&&([d.min,d.max].some(n=>n!==''&&n!=null&&(!Number.isSafeInteger(Number(n))||Number(n)<0))||(finite(d.min)&&finite(d.max)&&Number(d.min)>Number(d.max))))return 'Проверьте ограничения объёма.';
  if(id==='scale'&&(!Number.isInteger(d.min)||!Number.isInteger(d.max)||d.min>=d.max||d.max-d.min>20||!between(d.from,d.min,d.max)||!between(d.to,d.from,d.max)))return 'Проверьте границы шкалы и принимаемый диапазон.';
  if(id==='calculated'){if(d.vars.some(v=>!/^\w+$/.test(v.label)||!(/^[a-zA-Z_]/.test(v.label))||!(v.step>0)||!finite(v.min)||!finite(v.max)||v.min>v.max)||new Set(d.vars.map(v=>v.label)).size!==d.vars.length||!(d.tolerance>=0))return 'Проверьте имена и диапазоны переменных.';
  try{arithmetic(d.expression,generate(d));}catch(e){return e.message}}
@@ -183,7 +189,10 @@ export function grade(id,c,a){
  const d=c.d,err=problem(id,c);if(err)return {status:'config',message:err};
  if(!a.touched&&!c.opts.includes('required')&&incomplete(id,d,a))return {status:'skipped',message:'Ответ не дан.'};
  if(incomplete(id,d,a))return {status:'invalid',message:'Заполните ответ.'};
- if(id==='essay'){const message=lengthError(a.value,d.min,d.max,essayLengthUnit(d));if(message)return {status:'invalid',message}}
+ if(id==='essay'&&hasEssayLimit(d)){const message=lengthError(a.value,d.min,d.max,essayLengthUnit(d));if(message)return {status:'invalid',message}}
+ if(id==='calculated'&&parseNumber(a.value)===null)return {status:'invalid',message:'Введите число.'};
+ const numericRows=id==='steps'?d.steps:id==='gaps'?d.gaps:[];
+ if(numericRows.some(row=>row.kind==='число'&&parseNumber(a.map[row.id])===null))return {status:'invalid',message:'Заполните числовой ответ.'};
  if(id==='multi'&&!between(a.sels.length,d.min,d.max))return {status:'invalid',message:'Выберите от '+d.min+' до '+d.max+' вариантов.'};
  if(c.opts.includes('validation')){const count=id==='essay'||id==='formula'||id==='code'?a.value.length:id==='scale'||id==='calculated'?Number(a.value.replace(',','.')):a.sels.length||a.files.length||a.drawing.length||a.route.length||Object.keys(a.map).length||a.order.length||Number(!!a.value);if(!validationFormula(c.validation,'number',count).value)return {status:'invalid',message:c.validationMessage}}
  if(id==='tree'){const nodes=d.nodes.map(n=>({...n,parent:a.map[n.id]==='root'?'':a.map[n.id]}));if(nodes.filter(n=>!n.parent).length!==1||graphIssue(nodes,'parent',d.depth))return {status:'invalid',message:'Соберите дерево с одним корнем, без циклов, в пределах заданной глубины.'}}
@@ -194,7 +203,8 @@ export function grade(id,c,a){
  else if(id==='code'&&a.testRatio==null)return {status:'run',message:'Выполняются тесты…'};
  else {const parts=fractions(id,d,a);ratio=Number(parts.length>0&&parts.every(value=>value===1))}
  ratio=bounded(ratio,0,1);const points=Math.round(c.points*ratio*100)/100;
- const label=assessmentCriteria(id,c).find(k=>Number(k.percent)===Number(manual?a.review:ratio*100))?.name;
+ const reviewed=manual&&Number.isInteger(a.reviewIndex)?c.criteria[a.reviewIndex]:null;
+ const label=reviewed&&Number(reviewed.percent)===a.review?reviewed.name:assessmentCriteria(id,c).find(k=>Number(k.percent)===Number(manual?a.review:ratio*100))?.name;
  return {status:'graded',ratio,points,message:(label||'Проверено')+' · '+String(points).replace('.',',')+' из '+String(c.points).replace('.',',')+' баллов'};
 }
 export function mediaAllowed(file,d){

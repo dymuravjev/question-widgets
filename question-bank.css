@@ -126,3 +126,10 @@
 .bank .pg .essay-length-range{display:flex;align-items:baseline;gap:6px;max-width:100%;color:var(--text-label_text-color)}
 .bank .pg .essay-length-range .input{min-width:0;flex:0 1 48px}
 .bank .pg .essay-length-range .mode-link{color:var(--text-label_text-color)}
+
+.bank .pg .criterion-section .outcome-list{gap:8px}
+.bank .pg .criterion-section .criterion-summary{min-height:24px}
+.bank .pg-scroll{scrollbar-gutter:stable}
+.bank .pg .essay-length-range + .remove-prop{margin-left:4px}
+.bank .pg .pg-cell:has(.essay-length-range){display:flex;align-items:baseline}
+.bank .pg .footer-wrap > .attachment-menu{position:fixed;right:auto;bottom:auto;--ui-menu-width:284px;max-height:calc(100dvh - 16px);overflow-y:auto;z-index:39}

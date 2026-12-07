@@ -1,9 +1,9 @@
-import {essayCounter} from './text-length.mjs';
+import {essayCounter,hasEssayLimit} from './text-length.mjs';
 import {h,act,upload} from './question-author.mjs';
 import {splitList,keyList} from './question-catalog.mjs';
 import {generate,shuffled,orderedChoices,words,cells} from './question-model.mjs';
 export const sel=(label,path,value,opts)=>'<select aria-label="'+h(label)+'" data-ans="'+h(path)+'"><option value="">Выберите</option>'+opts.map(o=>{const [v,s]=Array.isArray(o)?o:[o,o];return '<option value="'+h(v)+'" '+(String(value)===String(v)?'selected':'')+'>'+h(s)+'</option>'}).join('')+'</select>';
-const input=(label,path,value,placeholder='Ответ',type='text')=>'<input type="'+type+'" data-ans="'+h(path)+'" value="'+h(value)+'" placeholder="'+h(placeholder)+'" aria-label="'+h(label)+'">';
+const input=(label,path,value,placeholder='Ответ',type='text')=>'<input type="text" '+(type==='number'?'inputmode="decimal" ':'')+'data-ans="'+h(path)+'" value="'+h(value)+'" placeholder="'+h(placeholder)+'" aria-label="'+h(label)+'">';
 const area=(label,path,value,placeholder,extra='')=>'<textarea rows="4" '+extra+' data-ans="'+h(path)+'" placeholder="'+h(placeholder)+'" aria-label="'+h(label)+'">'+h(value)+'</textarea>';
 const listFile=(files,id)=>files.map((f,i)=>'<div class="bk-file"><a href="'+h(f.url)+'" target="_blank" rel="noopener">'+h(f.name)+'</a>'+act('remove-file','Убрать файл','×','bk-remove','data-i="'+i+'"')+(id==='audio'||id==='video'?'<'+id+' controls preload="metadata" src="'+h(f.url)+'"></'+id+'>':'')+'</div>').join('');
 const multiChoice=(id,items,a,kind)=>items.map(o=>'<label class="bk-option '+(kind==='карточки'?'tile':'')+'"><input type="'+(id==='multi'?'checkbox':'radio')+'" name="bk-choice" data-pick="'+h(o.id)+'" '+(a.sels.includes(o.id)?'checked':'')+'>'+h(o.label)+'</label>').join('');
@@ -33,7 +33,7 @@ export function learner(id,c,a,u){
  body=area(id==='code'?'Программный код':'Ответ','value',a.value,ph,id==='code'?'class="bk-code" spellcheck="false"':'');
  if(id==='code')body=txt(d.language)+body+d.tests.filter(t=>!t.hidden).map(t=>'<div class="bk-test">'+h(t.label)+'<code>'+h(t.input)+' → '+h(t.key)+'</code></div>').join('');
  if(id==='formula')body=txt([d.variables,d.domain].filter(Boolean).join(' · '))+body+'<div class="bk-tools">'+['π','²','³','√','×','÷','(',')'].map(k=>act('symbol',k,k,'bk-chip','data-value="'+k+'"')).join('')+'</div>';
- if(id==='essay')body+='<small class="bk-muted" data-word-count>'+h(essayCounter(a.value,d))+'</small>';
+ if(id==='essay'&&hasEssayLimit(d))body+='<small class="bk-muted" data-word-count>'+h(essayCounter(a.value,d))+'</small>';
  }else if(['file','audio','video'].includes(id)){
  body=listFile(a.files,id);
  if(!lock){
@@ -47,7 +47,7 @@ export function learner(id,c,a,u){
  if(d.presentation==='выпадающий список')body='<select aria-label="Варианты ответа" data-choice-list '+(id==='multi'?'multiple size="'+Math.min(5,items.length)+'"':'')+'>'+(id==='single'?'<option value="">Выберите</option>':'')+items.map(o=>'<option value="'+h(o.id)+'" '+(a.sels.includes(o.id)?'selected':'')+'>'+h(o.label)+'</option>').join('')+'</select>';
  else body=multiChoice(id,items,a,d.presentation);
  }else if(id==='boolean'||id==='scale'){const values=id==='boolean'?['верно','неверно']:Array.from({length:Math.max(0,Math.min(21,d.max-d.min+1))},(_,i)=>String(Number(d.min)+i));body='<div class="bk-tools">'+values.map(v=>act('value',v,h(v),'bk-token '+(a.value===v?'chosen':''),'data-value="'+h(v)+'" aria-pressed="'+(a.value===v)+'"')).join('')+'</div>'+(id==='scale'?'<div class="bk-pair bk-muted">'+h(d.low)+'<span>'+h(d.high)+'</span></div>':'');
- }else if(id==='calculated'){body='<div class="bk-inline">'+input('Числовой ответ','value',a.value,'Введите число')+txt(d.unit)+'</div>';
+ }else if(id==='calculated'){body='<div class="bk-inline">'+input('Числовой ответ','value',a.value,'Введите число','number')+txt(d.unit)+'</div>';
  }else if(id==='matrix'||id==='table'){
  const cellMap=new Map(id==='table'?cells(d).map(x=>[x.id,x]):[]);
  body='<div class="bk-overflow"><table class="bk-grid"><thead><tr><th></th>'+d.cols.map(col=>'<th scope="col">'+h(col.label)+'</th>').join('')+'</tr></thead><tbody>'+d.rows.map(r=>'<tr><th scope="row">'+h(r.label)+'</th>'+d.cols.map(col=>{const k=r.id+'.'+col.id,cell=cellMap.get(k),label=r.label+' · '+col.label;
@@ -66,7 +66,7 @@ export function learner(id,c,a,u){
  const active=u.armed||d.zones[0]?.id;
  body='<div class="bk-tools">'+d.zones.map((z,i)=>act('arm',z.label,(id==='objects'?'<img src="'+h(objectImg(z,i))+'" alt="">':'')+h(z.label),'bk-token '+(z.id===active?'chosen':''),'data-id="'+h(z.id)+'" draggable="'+!lock+'" data-drag="'+h(z.id)+'"')).join('')+'</div>';
  body+='<div class="bk-map" tabindex="0" role="button" aria-label="Поставить выбранную метку на план" data-map data-drop="map"><img src="'+h(d.image)+'" alt="План для ответа">'+d.zones.map((z,i)=>{const p=a.map[z.id];return p?'<span class="bk-pin" style="left:'+Number(p[0])+'%;top:'+Number(p[1])+'%" title="'+h(z.label)+'">'+(id==='objects'?'<img src="'+h(objectImg(z,i))+'" alt="'+h(z.label)+'">':i+1)+'</span>':''}).join('')+'</div>';
- if(!lock)body+='<details><summary>Координаты метки</summary><div class="bk-tools">'+['X','Y'].map((l,i)=>'<label>'+l+', % <input type="number" min="0" max="100" data-coordinate="'+i+'" value="'+h((a.map[active]||[])[i])+'"></label>').join('')+'</div></details>';
+ if(!lock)body+='<details><summary>Координаты метки</summary><div class="bk-tools">'+['X','Y'].map((l,i)=>'<label>'+l+', % <input type="text" inputmode="decimal" data-coordinate="'+i+'" value="'+h((a.map[active]||[])[i])+'"></label>').join('')+'</div></details>';
  }else if(id==='puzzle'){
  const n=Number(d.size);body='<div class="bk-puzzle" style="--n:'+n+'">'+a.order.map((p,i)=>{const row=Math.floor(p/n),col=p%n;
  return act('tile','Фрагмент '+(i+1),'<span style="background-image:url(&quot;'+h(d.image)+'&quot;);background-size:'+n*100+'% '+n*100+'%;background-position:'+100*col/(n-1)+'% '+100*row/(n-1)+'%;transform:rotate('+90*(a.turns[p]||0)+'deg)"></span>','bk-tile '+(u.armed===String(i)?'chosen':''),'draggable="'+!lock+'" data-i="'+i+'" data-drop="'+i+'" data-drag="'+i+'"')}).join('')+'</div>'+(d.rotate?act('rotate','Повернуть выбранный фрагмент','↻ Повернуть','bk-link'):'');

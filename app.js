@@ -303,8 +303,8 @@ function materialTile(m,i,recent=false){
  const media=kind==='image'?`<img class="material-thumb-media" src="${esc(m.url)}" alt="" loading="lazy">`:kind==='video'?`<video class="material-thumb-media" src="${esc(m.url)}" preload="metadata" muted playsinline aria-hidden="true"></video><span class="thumb-play" aria-hidden="true">▶</span>`:`<span class="material-format format-${kind}"><span class="format-fold"></span><b>${esc(label)}</b></span>`;
  return `<button type="button" class="material-tile tile-${kind}" ${recent?'role="menuitem" data-recent-material="'+i+'"':'data-open-material="'+i+'"'} aria-label="${recent?'Прикрепить снова':'Открыть'} ${esc(m.name)}" title="${esc(m.name)}"><span class="material-tile-visual">${media}</span><span class="material-tile-name">${esc(m.name)}</span></button>`;
 }
-function attachmentMenu(){
- return `<div id="attachment-menu" class="ui-menu attachment-menu" role="menu" aria-label="Прикрепить"><button type="button" class="attachment-menu-heading" data-action="attachment-menu" aria-label="Закрыть меню прикрепления">${icon('clip',16)}<span>ПРИКРЕПИТЬ</span></button><div class="ui-menu__list">${SOURCE_ROWS.map(([id,label])=>`<button type="button" class="ui-menu__item attachment-source" data-source="${id}" role="menuitem">${sourceIcon(id)}<span>${label}</span></button>${id==='clipboard'&&clipboardRecent.length?`<div class="clipboard-recent" aria-label="Недавно вставленные материалы">${clipboardRecent.map((m,i)=>materialTile(m,i,true)).join('')}</div>`: ''}`).join('')}</div></div>`;
+function attachmentMenu(id='attachment-menu',footer=false){
+ return `<div id="${id}" class="ui-menu attachment-menu${footer?' pg-option-menu pg-limit-menu':''}" role="menu" aria-label="Прикрепить"><button type="button" class="attachment-menu-heading" data-action="attachment-menu" aria-label="Закрыть меню прикрепления">${icon('clip',16)}<span>ПРИКРЕПИТЬ</span></button><div class="ui-menu__list">${SOURCE_ROWS.map(([id,label])=>`<button type="button" class="ui-menu__item attachment-source" data-source="${id}" role="menuitem">${sourceIcon(id)}<span>${label}</span></button>${id==='clipboard'&&clipboardRecent.length?`<div class="clipboard-recent" aria-label="Недавно вставленные материалы">${clipboardRecent.map((m,i)=>materialTile(m,i,true)).join('')}</div>`: ''}`).join('')}</div></div>`;
 }
 function materials(){
  const items=current().materials, has=items.length>0;
@@ -316,6 +316,7 @@ function renderMaterials(items){
 // Keep File objects out of JSON-cloned question drafts; URLs remain valid for saved drafts.
 const localFiles=new Map();
 let clipboardRecent=[];
+let collectBankMaterials=()=>{};
 let answerPickerTarget=null;
 let pickerTarget=null,pasteTarget=null,viewerItems=[],viewerIndex=0,viewerGeneration=0,viewerFocus=null,sourceFocus=null;
 function localAttachments(files){
@@ -327,12 +328,12 @@ function localAttachments(files){
 }
 function addFiles(files,target=current()){
  const added=localAttachments(files);
- target.materials.push(...added);
+ if(target.receive)target.receive(added);else target.materials.push(...added);
  if(added.length){if(target===current()) {renderSettings();renderWidget();}toast(`Прикреплено файлов: ${added.length}`);}
  return added;
 }
-function chooseFiles(source='computer'){
- pickerTarget=current();
+function chooseFiles(source='computer',target=current()){
+ pickerTarget=target;
  const picker=$('#attachment-picker');picker.value='';
  const docs='.pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.odt,.ods,.rtf,.txt,.csv';
  if(source==='scan'){picker.accept='image/*';picker.setAttribute('capture','environment');picker.multiple=false;}
@@ -346,11 +347,11 @@ const sourceModalText={
  documents:['Из документов','Доступ к корпоративному хранилищу не подключён. В демо можно выбрать документ с устройства.'],
  link:['Прикрепить ссылку','Вставьте адрес веб-страницы. Название будет взято из адреса.']
 };
-function openSourceDialog(source){
- const root=$('#attachment-dialog'),[title,description]=sourceModalText[source];sourceFocus=$('[data-action="attachment-menu"]');pasteTarget=current();
+function openSourceDialog(source,target=current(),opener=$('[data-action="attachment-menu"]')){
+ const root=$('#attachment-dialog'),[title,description]=sourceModalText[source];sourceFocus=opener;pasteTarget=target;
  const body=source==='clipboard'?'<textarea id="paste-zone" class="paste-zone" rows="4" placeholder="Вставьте сюда" aria-label="Буфер обмена"></textarea>':source==='link'?'<form id="link-form" class="source-link-form"><input id="link-value" type="url" required placeholder="https://…" aria-label="Адрес ссылки"><span id="link-error" class="pg-note error" aria-live="polite"></span><button type="submit" class="btn btn--filled btn--style-success btn--size-m">Прикрепить</button></form>':`<button type="button" class="btn btn--filled btn--style-link btn--size-m" data-source-picker="${source}">${source==='scan'?'Выбрать скан':'Выбрать файл'}</button>`;
  root.innerHTML=`<dialog class="source-dialog pe" aria-label="${title}"><header class="source-dialog-head"><span>${title}</span>${closeButton('data-action="close-source"','Закрыть')}</header><div class="source-dialog-body"><p>${description}</p>${body}</div></dialog>`;
- const dialog=root.querySelector('dialog');dialog.addEventListener('close',()=>{root.innerHTML='';(sourceFocus?.isConnected?sourceFocus:$('[data-action="attachment-menu"]'))?.focus();pasteTarget=null;},{once:true});dialog.showModal();(root.querySelector('#paste-zone,#link-value')||dialog.querySelector('button'))?.focus();
+ const dialog=root.querySelector('dialog');dialog.addEventListener('close',()=>{root.innerHTML='';if(target.restoreFocus)target.restoreFocus();else (sourceFocus?.isConnected?sourceFocus:$('[data-action="attachment-menu"]'))?.focus();pasteTarget=null;},{once:true});dialog.showModal();(root.querySelector('#paste-zone,#link-value')||dialog.querySelector('button'))?.focus();
 }
 function closeSourceDialog(){const d=$('#attachment-dialog dialog');if(d?.open)d.close();}
 async function attachmentBlob(m){return localFiles.get(m.url)||await (await fetch(m.url)).blob();}
@@ -391,6 +392,7 @@ function pruneFiles(){
  const used=new Set(clipboardRecent.map(m=>m.url));
  for(const p of Object.values(state.profiles))for(const c of [...Object.values(p.draft),...Object.values(p.saved)])for(const m of c.materials)used.add(m.url);
  for(const p of Object.values(state.profiles))for(const extras of Object.values(p.extras))for(const file of extras.files)used.add(file.url);
+ collectBankMaterials(used);
  for(const m of viewerItems)used.add(m.url);
  for(const url of localFiles.keys())if(!used.has(url)){URL.revokeObjectURL(url);localFiles.delete(url);}
 }
@@ -702,7 +704,9 @@ document.addEventListener('submit',e=>{
  if(e.target.id!=='link-form')return;
  e.preventDefault();const url=validLink($('#link-value').value);
  if(!url){$('#link-error').textContent='Укажите корректный адрес http:// или https://';return;}
- const target=pasteTarget||current();target.materials.push({kind:'link',name:url,size:0,url,mime:''});closeSourceDialog();renderSettings();renderWidget();toast('Ссылка прикреплена');
+ const target=pasteTarget||current(),material={kind:'link',name:url,size:0,url,mime:''};closeSourceDialog();
+ if(target.receive)target.receive([material]);else{target.materials.push(material);renderSettings();renderWidget()}
+ toast('Ссылка прикреплена');
 });
 document.addEventListener('click',e=>{
  const jumpField=e.target.closest('.pg-jump-right .pg-editor');if(jumpField&&!e.target.closest('input,textarea,button'))jumpField.querySelector('.input__control')?.focus();
@@ -744,7 +748,7 @@ document.addEventListener('click',e=>{
    closePopups();renderSettings();renderWidget();$('[data-action="attachment-menu"]')?.focus();return;
   }
   if(btn.dataset.source){const source=btn.dataset.source;state.attachMenu=false;renderSettings();if(source==='computer')chooseFiles();else openSourceDialog(source);return;}
-  if(btn.dataset.sourcePicker){const source=btn.dataset.sourcePicker;closeSourceDialog();chooseFiles(source);return;}
+  if(btn.dataset.sourcePicker){const source=btn.dataset.sourcePicker,target=pasteTarget||current();closeSourceDialog();chooseFiles(source,target);return;}
   if(btn.dataset.system){
    const k=btn.dataset.system,v=btn.dataset.value;
    if(k==='example'&&CONFIG_VIEWS.includes(v)){
@@ -818,4 +822,11 @@ window.addEventListener('resize',positionHint);
 document.addEventListener('scroll',positionHint,{capture:true,passive:true});
 
 import {mountBank} from './question-bank.mjs';
-mountBank(switchQuestionType);
+collectBankMaterials=mountBank(switchQuestionType,{
+ menu:footer=>attachmentMenu('bank-attachment-menu',footer),
+ select(source,target,opener){
+  if(source==='computer')chooseFiles(source,target);
+  else openSourceDialog(source,target,opener);
+ },
+ recent:index=>clipboardRecent[index]
+});

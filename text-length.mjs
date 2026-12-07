@@ -28,6 +28,9 @@ export function lengthError(value, min, max, minUnit = 'chars', maxUnit = minUni
   return '';
 }
 const hasBound = value => value !== '' && value != null;
+export function hasEssayLimit(d) {
+  return d.limitLength ?? (hasBound(d.min) || hasBound(d.max));
+}
 export function essayLengthUnit(d) {
   return d.lengthUnit || (hasBound(d.min) && d.minUnit) || d.maxUnit || d.minUnit || 'words';
 }

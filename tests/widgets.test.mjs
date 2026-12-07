@@ -4,7 +4,8 @@ import {defaults, maximumDefaults, availableQuestionOptions, addQuestionOption, 
 import {countLength, lengthOptions, essayCounter, essayLengthUnit} from '../text-length.mjs';
 import {byId, makeConfig, visibleTypes, manualOnly} from '../question-catalog.mjs';
 import {grade, blank, demoAnswer} from '../question-model.mjs';
-import {author} from '../question-author.mjs';
+import {author,criterionIcon} from '../question-author.mjs';
+import {numberRule,numberIssue,acceptsDraft,validNumber} from '../bank-numbers.mjs';
 import {learner,reference} from '../question-learner.mjs';
 import {mountInlineAuthor} from '../inline-author.mjs';
 
@@ -42,7 +43,7 @@ test('Слова, символы, предложения и абзацы счи�
 });
 test('Ограничение объёма действует до передачи развёрнутого ответа на ручную проверку',()=>{
  const c=makeConfig('essay');
- Object.assign(c.d,{min:2,max:3,lengthUnit:'paragraphs'});
+ Object.assign(c.d,{limitLength:true,min:2,max:3,lengthUnit:'paragraphs'});
  const a=blank('essay',c);Object.assign(a,{value:'Один абзац',touched:true});
  assert.equal(grade('essay',c,a).status,'invalid');
  a.value='Один.\nДва.';assert.equal(grade('essay',c,a).status,'pending');
@@ -138,7 +139,7 @@ test('Оба типа показывают команды в списке, пе�
 
 test('Развернутый ответ содержит один диапазон без шаблона и эталона',()=>{
  const c=makeConfig('essay');
- Object.assign(c.d,{template:'Старый шаблон',reference:'Старый эталон'});
+ Object.assign(c.d,{limitLength:true,template:'Старый шаблон',reference:'Старый эталон'});
  const html=author('essay',c),answer=demoAnswer('essay',c);
  assert.match(html,/answer-card"><div class="pe__title group-heading"><span>Ответ/);
  assert.equal((html.match(/data-choice="d.lengthUnit"/g)||[]).length,1);
@@ -184,4 +185,63 @@ test('Неполное совпадение даёт ноль даже со ст
  const c=makeConfig('order','maximum');const a=demoAnswer('order',c);
  a.order=c.d.alternative.split(' | ').map(label=>c.d.items.find(i=>i.label===label).id);
  assert.equal(grade('order',c,a).ratio,1);
+});
+
+test('Длина ответа подключается отдельно и действует только при включённом ограничении',()=>{
+ for(const level of ['first','typical','maximum']){
+  const c=makeConfig('essay',level),html=author('essay',c),enabled=level==='maximum';
+  assert.equal(html.includes('data-path="d.min"'),enabled);
+  assert.equal(html.includes('data-footer-option="length"'),!enabled);
+  assert.equal(learner('essay',c,blank('essay',c),{view:'unanswered'}).includes('data-word-count'),enabled);
+ }
+ const c=makeConfig('essay'),a=demoAnswer('essay',c);
+ Object.assign(c.d,{min:100,max:5});
+ assert.equal(grade('essay',c,a).status,'pending');
+ c.d.limitLength=true;assert.equal(grade('essay',c,a).status,'config');
+ delete c.d.limitLength;
+ assert.equal(grade('essay',c,a).status,'config');
+});
+
+test('Индикатор принадлежит результату в обоих режимах, включая пользовательский критерий с 0%',async()=>{
+ const {assessmentCriteria}=await import('../question-model.mjs');
+ const c=makeConfig('essay'),incorrect=c.criteria.at(-1),correct=c.criteria[0];
+ incorrect.icon='circle:blue';
+ c.criteria.unshift({name:'Особый случай',percent:0,color:'#eeba55'});
+ c.rubric='по критериям';const icon=criterionIcon(incorrect);
+ c.rubric='целостно';assert.deepEqual(assessmentCriteria('essay',c),[correct,incorrect]);
+ assert.equal(criterionIcon(assessmentCriteria('essay',c)[1]),icon);
+ c.rubric='по критериям';assert.equal(criterionIcon(c.criteria.at(-1)),icon);
+});
+
+test('Числовые поля учитывают назначение, формат и диапазон при вводе и сохранении',()=>{
+ const cases=[
+  ['essay','criteria.1.percent',['0','75','100'],['75abc','101','-1','1,5','1e2']],
+  ['essay','d.min',['0','123'],['3кк','1.5','-1']],
+  ['multi','d.max',['1','3'],['4','1.5','-2']],
+  ['file','d.count',['1','20'],['0','21','2,5']],
+  ['file','d.mb',['0,5','2.3'],['0','-1','10MB']],
+  ['audio','d.seconds',['0.1','10'],['0','-1']],
+  ['scale','d.min',['-3','0'],['3.5','10а']],
+  ['calculated','d.vars.0.min',['-2,5','3.75'],['1e2','0x10']],
+  ['calculated','d.vars.0.step',['.25','2'],['0','-1']],
+  ['point','d.zones.0.x',['0','99.5','100'],['101','-1']],
+  ['point','d.zones.0.r',['1','60'],['0','61']],
+  ['table','d.rows.0.editable',['1,2','2'],['1а','0','3','1,,2']],
+  ['code','d.timeout',['50','2000'],['0','2001','50.5']],
+  ['puzzle','d.size',['2','6'],['1','7','2.2']],
+  ['tree','d.depth',['1','4'],['0','2.5']],
+  ['canvas','d.width',['120','1600'],['100','1601']],
+  ['branch','d.nodes.0.options.0.points',['0','1,5'],['-2','абв']],
+  ['steps','d.steps.1.key',['-3','2.5'],['минус','1e3']]
+ ];
+ for(const [id,path,good,bad] of cases){
+  const c=makeConfig(id,'maximum'),rule=numberRule(id,path,c.d);assert.ok(rule,path);
+  for(const value of good){assert.ok(acceptsDraft(rule,value),path+' '+value);assert.ok(validNumber(rule,value),path+' '+value)}
+  for(const value of bad)assert.ok(numberIssue(id,path,value,c.d),path+' '+value);
+ }
+ const pct=numberRule('essay','criteria.1.percent',{});
+ for(const v of ['101','25%','7q','-1','+1','0.5'])assert.equal(acceptsDraft(pct,v),false);
+ assert.equal(acceptsDraft(pct,''),true);assert.equal(validNumber(pct,''),false);
+ const c=makeConfig('essay','maximum');c.criteria[1].percent='75rr';
+ assert.equal(grade('essay',c,demoAnswer('essay',c)).status,'config');
 });

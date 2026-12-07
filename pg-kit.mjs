@@ -112,10 +112,14 @@ export function layoutChips(foot){
  return layout;
 }
 
-function outcomeDot(color){return `<span class="outcome-dot outcome-color-${OUTCOME_COLORS.includes(color)?color:'gray'}" aria-hidden="true"></span>`;}
+function outcomeDot(color,hex){
+ const style=/^#[0-9a-f]{6}$/i.test(hex)?` style="--dot-color:${hex}"`:'';
+ return `<span class="outcome-dot outcome-color-${OUTCOME_COLORS.includes(color)?color:'gray'}"${style} aria-hidden="true"></span>`;
+}
 export function indicatorMarkup(item){
  const spec=getOutcomeIcon(item?.icon??('circle:'+item?.color));
- return spec?collectionIcon(spec):outcomeDot(item?.color);
+ if(spec?.kind==='circle')return outcomeDot(spec.legacyColor,item?.dotColor);
+ return spec?collectionIcon(spec):outcomeDot(item?.color,item?.dotColor);
 }
 function collectionIcon(spec){
  if(spec.kind==='circle')return outcomeDot(spec.legacyColor);

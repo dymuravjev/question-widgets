@@ -5,13 +5,11 @@ import {
   esc as h, cloud, row as propertyRow, rows as propertyRows, heading, pgInput, pgChoice,
   criterionSummary, criterionDivider, resetButton, closeButton, panelHeader, pgOutcomeIcon, indicatorMarkup, glyph as kitGlyph
 } from './pg-kit.mjs';
-import {lengthOptions, lengthUnitLabel, essayLengthUnit} from './text-length.mjs';
+import {lengthOptions, lengthUnitLabel, essayLengthUnit, hasEssayLimit} from './text-length.mjs';
 export {h};
 export const act=(action,label,content,cls='',attrs='')=>'<button type="button" class="'+cls+'" data-b="'+action+'" aria-label="'+h(label)+'" title="'+h(label)+'" '+attrs+'>'+content+'</button>';
 export const glyph=(code)=>'<i class="kit-icon" aria-hidden="true">&#x'+code+';</i>';
-export const criterionIcon = item => item.icon ? indicatorMarkup(outcomeSpec(item)) : item.symbol
-  ? '<span aria-hidden="true" class="kit-icon" style="--kit-icon-size:16px;color:'+h(item.color)+'">&#x'+h(item.symbol)+';</span>'
-  : '<span aria-hidden="true" class="outcome-dot" style="--dot-color:'+h(item.color)+'"></span>';
+export const criterionIcon = item => indicatorMarkup(outcomeSpec(item));
 
 function input(path, value, label, opts = {}) {
   const numeric = Boolean(opts.inputmode);
@@ -167,11 +165,11 @@ const actionAttrs = (name, key) => 'data-b="'+name+'"'+(key?' data-key="'+h(key)
 const removeOption = key => resetButton(actionAttrs('toggle-opt',key),'Убрать свойство «'+optNames[key]+'»');
 const floating = (path,value,label,opts={}) => input(path,value,label,{top:true,topLabel:label,...opts});
 
-function questionFields(c) {
+function questionFields(c,u) {
   let body=floating('title',c.title,'Текст вопроса',{multiline:true})+floating('description',c.description,'Описание',{multiline:true});
   if(c.opts.includes('variable')) body+=floating('variable',c.variable,'Переменная',{clear:actionAttrs('toggle-opt','variable'),clearLabel:'Убрать свойство «Переменная»'});
   if(c.opts.includes('materials')) {
-    const trigger='<label class="bk-upload btn btn--link btn--style-label btn--size-m attach-trigger">'+glyph('e671')+'<span class="btn__caption">Прикрепить</span><input type="file" data-upload="materials" multiple aria-label="Прикрепить материал"></label>';
+    const trigger='<div class="attachment-menu-anchor">'+act('material-menu','Прикрепить',glyph('e671')+'<span class="btn__caption">Прикрепить</span>','btn btn--link btn--style-label btn--size-m attach-trigger','aria-haspopup="menu" aria-expanded="'+(u.materialPlace==='card')+'"')+(u.materialPlace==='card'?u.materialMenu:'')+'</div>';
     const list=c.materials.map((m,i)=>'<div class="attachment-file"><a class="attachment-name" href="'+h(m.url)+'" target="_blank" rel="noopener">'+h(m.name)+'</a>'+resetButton('data-b="rm-material" data-i="'+i+'"','Удалить вложение '+m.name)+'</div>').join('');
     body+='<div class="attachments-editor"><div class="attachment-actions">'+heading('Материалы',removeOption('materials'))+trigger+'</div>'+(list?'<div class="materials-list">'+list+'</div>':'')+'</div>';
   }
@@ -192,10 +190,10 @@ const legacyColors={'#0b9e31':'green','#eeba55':'yellow','#da261c':'red','#559bd
 function outcomeSpec(item) {
   const color=legacyColors[item.color]||'gray';
   const previous=item.symbol?'kit:'+item.symbol:'circle:'+color;
-  return {icon:item.icon||previous,color};
+  return {icon:item.icon||previous,color,dotColor:item.icon?undefined:item.color};
 }
-function outcomeEditor(u,k,i,byCriteria) {
-  const path='criteria.'+i, noun=byCriteria?'критерий':'результат', fixed=!byCriteria||[0,100].includes(k.percent);
+function outcomeEditor(u,k,i,byCriteria,endpoint) {
+  const path='criteria.'+i, noun=byCriteria?'критерий':'результат', fixed=!byCriteria||endpoint;
   const title=byCriteria?'Название критерия':'Название результата';
   const name=input(path+'.name',k.name,title,{placeholder:title});
   const condition=byCriteria?'<div class="criterion-fields">'+floating(path+'.condition',k.condition,'Условие',{multiline:true,minRows:2,maxRows:5,label:'Условие критерия'})+'</div>':'';
@@ -212,9 +210,10 @@ function assessment(id,c,u) {
     : select(u,'mode',c.mode,'Способ проверки',['автоматическая','ручная']);
   const header='<div class="checking-header">'+heading('Проверка')+method+'</div>';
   const rubric=manual?select(u,'rubric',c.rubric,'Оценка',['целостно','по критериям']):'';
+  const endpoints=assessmentCriteria(id,{...c,mode:'автоматическая',rubric:'целостно'});
   const list=assessmentCriteria(id,c).map(k=>{
     const i=c.criteria.indexOf(k),path='criteria.'+i;
-    return u.edit===path?outcomeEditor(u,k,i,byCriteria):criterionSummary(criterionIcon(k),k.name,k.percent,'data-b="row-open" data-loc="'+path+'" aria-label="Редактировать '+h(k.name)+'"');
+    return u.edit===path?outcomeEditor(u,k,i,byCriteria,endpoints.includes(k)):criterionSummary(criterionIcon(k),k.name,k.percent,'data-b="row-open" data-loc="'+path+'" aria-label="Редактировать '+h(k.name)+'"');
   }).join('');
   const entry=byCriteria&&!c.criteria.some(k=>!k.name)?'<div class="criterion-head criterion-new">'+act('criterion-add','Добавить критерий','<span class="criterion-empty-icon" aria-hidden="true"></span>','outcome-color-trigger')+pgInput('newCriterion',{attr:'data-new-criterion',label:'Название нового критерия',placeholder:'Название критерия'})+'</div>':'';
   const outcomes='<section class="outcome-section '+(byCriteria?'criterion-section':'')+'"><div class="checking-header outcome-header"><span class="pe__label outcome-label">Оценка</span>'+rubric+'</div><div class="outcome-list">'+list+entry+'</div></section>';
@@ -227,13 +226,13 @@ function essaySettings(d,u) {
   const unit=essayLengthUnit(d);
   const choose=select(u,'d.lengthUnit',unit,'Единица длины',lengthOptions(true),{triggerLabel:lengthUnitLabel(unit)});
   const range='<div class="essay-length-range">'+min+'<span aria-hidden="true">–</span>'+max+choose+'</div>';
-  return cloud(heading('Ответ')+propertyRows(propertyRow('Длина',range)),'answer-card');
+  return cloud(heading('Ответ')+propertyRows(propertyRow('Длина',range+removeOption('length'))),'answer-card');
 }
 
 function typeSettings(id,c,u) {
   if(id==='single'||id==='multi')return choiceSettings(id,c,u);
   let fields='', extras='';
-  if(id==='essay')return essaySettings(c.d,u);
+  if(id==='essay')return hasEssayLimit(c.d)?essaySettings(c.d,u):'';
   for(const s of props[id]||[]) fields+=annotated(c,u,'d',s);
   if(imageIds.includes(id))extras+='<img class="bk-thumb" src="'+h(c.d.image)+'" alt="Исходное изображение">'+upload('Заменить изображение','d.image','image/*');
   if(id==='highlight')extras+='<div class="bk-tools">'+words(c.d).map((w,i)=>act('target',w,h(w),'bk-token '+(keyList(c.d.targets).includes(String(i+1))?'chosen':''),'data-i="'+(i+1)+'"')).join(' ')+'</div>';
@@ -242,7 +241,7 @@ function typeSettings(id,c,u) {
   return (fields||extras?cloud(heading('Ответ')+(fields?propertyRows(fields):'')+extras,'answer-card'):'')+(tables[id]||[]).map(t=>group(id,c,u,t)).join('');
 }
 
-const optionIcons={variable:'e971',materials:'e671',required:'eae0',comment:'e65d',attach:'e671',hint:'e64b',visible:'e9f1',validation:'e675'};
+const optionIcons={variable:'e971',materials:'e671',required:'eae0',comment:'e65d',attach:'e671',hint:'e64b',visible:'e9f1',validation:'e675',length:'eac2'};
 function extraOptions(c,u) {
   const flags=['required','comment','attach'].filter(k=>c.opts.includes(k)).map(k=>'<div class="pg-present-option"><span>'+h(optNames[k])+'</span>'+removeOption(k)+'</div>').join('');
   let result=flags?cloud(flags,'answer-card'):'';
@@ -257,19 +256,27 @@ function extraOptions(c,u) {
   return result;
 }
 
-function footer(c,u) {
-  const available=Object.keys(optionIcons).filter(k=>!c.opts.includes(k));
+function footer(id,c,u) {
+  const available=Object.keys(optionIcons).filter(k=>k!=='length'&&!c.opts.includes(k));
+  if(id==='essay'&&!hasEssayLimit(c.d))available.push('length');
   if(!available.length)return '';
-  const menu=u.opts?'<div class="pg-option-menu pg-main-menu ui-menu">'+closeButton('data-b="opt-menu"','Закрыть меню','close-button--external ui-menu__external-close menu-close')+'<div class="ui-menu__list">'+available.map(k=>act('toggle-opt',optNames[k],'<span class="ui-menu__choice-icon">'+glyph(optionIcons[k])+'</span><span class="item-name">'+h(optNames[k])+'</span>','ui-menu__item pg-option-item','data-key="'+k+'"')).join('')+'</div></div>':'';
-  const chips=available.map(k=>act('toggle-opt',optNames[k],kitGlyph(optionIcons[k],'chips__icon')+'<span class="chips__caption">'+h(optNames[k])+'</span>','chips chips--optional','data-key="'+k+'" data-footer-option="'+k+'"')).join('');
+  const item=k=>{
+    const materials=k==='materials',open=materials&&u.materialPlace==='nested';
+    const attrs='data-key="'+k+'"'+(materials?' data-option-group="materials" aria-haspopup="menu" aria-expanded="'+open+'"':'');
+    const caption='<span class="ui-menu__choice-icon">'+glyph(optionIcons[k])+'</span><span class="item-name">'+h(optNames[k])+'</span>';
+    return act('toggle-opt',optNames[k],caption+(materials?'<span class="submenu-arrow">'+glyph('e9ab')+'</span>':''),
+      'ui-menu__item pg-option-item'+(open?' is-hover':''),attrs);
+  };
+  const menu=u.opts?'<div class="pg-option-menu pg-main-menu ui-menu">'+closeButton('data-b="opt-menu"','Закрыть меню','close-button--external ui-menu__external-close menu-close')+'<div class="ui-menu__list">'+available.map(item).join('')+'</div></div>':'';
+  const chips=available.map(k=>act('toggle-opt',optNames[k],kitGlyph(optionIcons[k],'chips__icon')+'<span class="chips__caption">'+h(optNames[k])+'</span>','chips chips--optional','data-key="'+k+'" data-footer-option="'+k+'"'+(k==='materials'?' aria-haspopup="menu" aria-expanded="'+(u.materialPlace==='chip')+'"':''))).join('');
   const more=act('opt-menu','Дополнительные свойства',kitGlyph('eab4','chips__icon'),'chips chips--optional chips--icon '+(u.opts?'is-hover':''),'aria-expanded="'+Boolean(u.opts)+'" hidden');
-  const picker=available.includes('materials')?'<input type="file" data-upload="add-materials" multiple hidden>':'';
-  return picker+'<div class="pg-bottom"><div class="footer-wrap"><div class="pe__chips pg-footer">'+chips+more+'</div>'+menu+'</div></div>';
+  const sources=u.materialPlace&&u.materialPlace!=='card'?u.materialMenu:'';
+  return '<div class="pg-bottom"><div class="footer-wrap"><div class="pe__chips pg-footer">'+chips+more+'</div>'+menu+sources+'</div></div>';
 }
 
 export function author(id,c,u={}) {
   const header=panelHeader(byId[id].name,{reset:'data-b="reset"',save:'data-b="save"',cancel:'data-b="cancel"',dirty:u.dirty});
-  const contents=questionFields(c)+assessment(id,c,u)+typeSettings(id,c,u)+extraOptions(c,u);
+  const contents=questionFields(c,u)+assessment(id,c,u)+typeSettings(id,c,u)+extraOptions(c,u);
   const error=u.error?'<div class="field-error" role="alert">'+h(u.error)+'</div>':'';
-  return '<div class="pg pe">'+header+'<div class="pg-scroll" role="region" aria-label="Параметры вопроса"><div class="pe__body">'+contents+error+'</div></div>'+footer(c,u)+'</div>';
+  return '<div class="pg pe">'+header+'<div class="pg-scroll" role="region" aria-label="Параметры вопроса"><div class="pe__body">'+contents+error+'</div></div>'+footer(id,c,u)+'</div>';
 }
